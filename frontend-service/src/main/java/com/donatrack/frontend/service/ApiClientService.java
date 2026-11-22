@@ -1011,6 +1011,22 @@ public class ApiClientService {
         }
     }
 
+    @SuppressWarnings("unchecked")
+    public List<Map<String, Object>> forzarCalculoRankingMensual(Integer anio, Integer mes) {
+        try {
+            String query = (anio != null && mes != null) ? "?anio=" + anio + "&mes=" + mes : "";
+            HttpHeaders headers = buildAuthHeaders();
+            HttpEntity<Void> entity = new HttpEntity<>(headers);
+            ResponseEntity<List> resp = restTemplate.exchange(
+                    gatewayUrl + "/api/v1/incentivos/rankings/forzar-calculo" + query,
+                    HttpMethod.POST, entity, List.class);
+            return resp.getBody() != null ? resp.getBody() : Collections.emptyList();
+        } catch (Exception e) {
+            log.warn("Fallo forzando calculo de ranking mensual: {}", e.getMessage());
+            return Collections.emptyList();
+        }
+    }
+
     // --- Extensiones de Cobertura y Trazabilidad (TODO-CLI-01 a TODO-CLI-07) ---
 
     @SuppressWarnings("unchecked")

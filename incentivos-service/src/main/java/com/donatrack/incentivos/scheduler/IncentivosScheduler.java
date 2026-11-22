@@ -25,6 +25,9 @@ public class IncentivosScheduler {
     private final ProgresoMisionRepository progresoRepository;
     private final RankingMensualRepository rankingRepository;
 
+    @org.springframework.beans.factory.annotation.Value("${donatrack.ranking.incluir-mes-actual:false}")
+    private boolean incluirMesActual = false;
+
     public IncentivosScheduler(PerfilDonanteIncentivoRepository perfilRepository,
                                ProgresoMisionRepository progresoRepository,
                                RankingMensualRepository rankingRepository) {
@@ -34,9 +37,10 @@ public class IncentivosScheduler {
     }
 
     /**
-     * Cronjob: Al cierre de cada mes, un flujo programado ejecutara un proceso de ranking mensual
-     * de donantes mas activos, calculado en funcion de la cantidad de misiones cumplidas durante ese periodo.
-     * Se ejecuta el primer dia de cada mes a las 00:00.
+     * Cronjob: Al cierre de cada mes (o según expresión configurada en donatrack.cron.ranking-mensual),
+     * ejecuta el cálculo del ranking mensual de donantes más activos según misiones cumplidas.
+     * Por defecto se ejecuta el primer día de cada mes a las 00:00; en entornos de prueba puede configurarse
+     * vía DONATRACK_CRON_RANKING_MENSUAL (ej. cada 5 minutos: 0 * /5 * * * *).
      */
     @Scheduled(cron = "${donatrack.cron.ranking-mensual:0 0 0 1 * ?}")
     @Transactional
@@ -44,6 +48,9 @@ public class IncentivosScheduler {
         LocalDate hoy = LocalDate.now();
         LocalDate mesAnterior = hoy.minusMonths(1);
         calcularRankingParaMes(mesAnterior.getYear(), mesAnterior.getMonthValue());
+        if (incluirMesActual) {
+            calcularRankingParaMes(hoy.getYear(), hoy.getMonthValue());
+        }
     }
 
     @Transactional
@@ -52,6 +59,7 @@ public class IncentivosScheduler {
 
         // Limpiar cálculos previos para idempotencia del cierre mensual
         rankingRepository.deleteByAnioAndMes(anio, mes);
+        rankingRepository.flush();
 
         List<PerfilDonanteIncentivo> perfiles = perfilRepository.findAll();
 

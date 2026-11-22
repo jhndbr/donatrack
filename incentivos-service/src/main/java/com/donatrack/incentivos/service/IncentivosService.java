@@ -98,6 +98,10 @@ public class IncentivosService {
     private final RankingMensualRepository rankingRepository;
     private final RabbitTemplate rabbitTemplate;
     private final RestTemplate restTemplate;
+    private final java.util.concurrent.ConcurrentHashMap<Long, Object> perfilLocks = new java.util.concurrent.ConcurrentHashMap<>();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.transaction.PlatformTransactionManager transactionManager;
 
     @Value("${donatrack.rabbitmq.exchange:donatrack.events.exchange}")
     private String exchange;
@@ -134,15 +138,41 @@ public class IncentivosService {
         if (existing.isPresent()) {
             return existing.get();
         }
-        try {
+        Object lock = perfilLocks.computeIfAbsent(idDonante, k -> new Object());
+        synchronized (lock) {
+            existing = perfilRepository.findByIdDonante(idDonante);
+            if (existing.isPresent()) {
+                return existing.get();
+            }
             String nombreFinal = (nombre != null && !nombre.isBlank()) ? nombre : "Donante " + idDonante;
             String emailFinal = (email != null && !email.isBlank()) ? email : "donante" + idDonante + "@donatrack.org";
-            PerfilDonanteIncentivo nuevo = new PerfilDonanteIncentivo(idDonante, nombreFinal, emailFinal);
-            perfilRepository.save(nuevo);
-            inicializarMisionesParaDonante(idDonante, CategoriaDonante.COLABORADOR);
-            return nuevo;
-        } catch (org.springframework.dao.DataIntegrityViolationException e) {
-            return perfilRepository.findByIdDonante(idDonante).orElse(null);
+
+            if (transactionManager != null) {
+                org.springframework.transaction.support.TransactionTemplate requiresNew =
+                        new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+                requiresNew.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+                try {
+                    requiresNew.executeWithoutResult(status -> {
+                        if (perfilRepository.findByIdDonante(idDonante).isEmpty()) {
+                            PerfilDonanteIncentivo nuevo = new PerfilDonanteIncentivo(idDonante, nombreFinal, emailFinal);
+                            perfilRepository.saveAndFlush(nuevo);
+                            inicializarMisionesParaDonante(idDonante, CategoriaDonante.COLABORADOR);
+                        }
+                    });
+                } catch (org.springframework.dao.DataIntegrityViolationException e) {
+                    log.debug("Perfil para donante {} creado concurrentemente; releyendo registro existente.", idDonante);
+                }
+                return perfilRepository.findByIdDonante(idDonante).orElse(null);
+            }
+
+            try {
+                PerfilDonanteIncentivo nuevo = new PerfilDonanteIncentivo(idDonante, nombreFinal, emailFinal);
+                perfilRepository.save(nuevo);
+                inicializarMisionesParaDonante(idDonante, CategoriaDonante.COLABORADOR);
+                return nuevo;
+            } catch (org.springframework.dao.DataIntegrityViolationException e) {
+                return perfilRepository.findByIdDonante(idDonante).orElse(null);
+            }
         }
     }
 
@@ -295,13 +325,20 @@ public class IncentivosService {
 
     /**
      * CU-47: Consulta y cálculo de métricas de actividad y analítica avanzada para el donante.
+     * Operación estrictamente de solo lectura para evitar contención o inserciones concurrentes
+     * con los consumidores AMQP de RabbitMQ.
      */
-    @Transactional
+    @Transactional(readOnly = true)
     public Map<String, Object> obtenerAnaliticaDonante(Long idDonante) {
-        PerfilDonanteIncentivo perfil = obtenerOCrearPerfil(idDonante, null, null);
-        if (perfil == null) {
+        if (idDonante == null) {
             return Collections.emptyMap();
         }
+        PerfilDonanteIncentivo perfil = perfilRepository.findByIdDonante(idDonante)
+                .orElseGet(() -> new PerfilDonanteIncentivo(
+                        idDonante,
+                        "Donante " + idDonante,
+                        "donante" + idDonante + "@donatrack.org"
+                ));
 
         List<ProgresoMision> completadas = progresoRepository.findByIdDonanteAndCompletadaTrue(idDonante);
 

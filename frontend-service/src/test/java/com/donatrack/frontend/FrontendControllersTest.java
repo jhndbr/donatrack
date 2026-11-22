@@ -704,17 +704,38 @@ class FrontendControllersTest {
     }
 
     @Test
-    @DisplayName("POST /chofer/entregas/{id}/confirmar registra recepción física con fotografía")
-    void testConfirmarEntregaChofer() throws Exception {
-        UserSession choferSession = new UserSession("chofer", "Chofer Flota", "chofer@donatrack.org", "ROLE_CHOFER");
-        when(apiClientService.confirmarEntrega(any(), any())).thenReturn(true);
+    @DisplayName("GET /registro redirige a /donante/nueva-donacion cuando el donante ya está logueado, y POST /donante/donar registra la donación")
+    void testDonanteLogueadoNuevaDonacionYDonar() throws Exception {
+        UserSession donanteSession = new UserSession("donante_juan", "Juan Pérez", "juan.donante@example.com", "ROLE_DONANTE");
+        donanteSession.setDonanteId(1L);
 
-        mockMvc.perform(post("/chofer/entregas/ENT-1/confirmar")
-                        .param("fotoUrl", "https://ejemplo.com/foto.jpg")
-                        .param("rutaId", "RUTA-1")
-                        .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, choferSession))
+        when(apiClientService.listarDonantes()).thenReturn(List.of(Map.of("id", 1L, "nombreCompleto", "Juan Pérez")));
+        when(apiClientService.obtenerDonante(1L)).thenReturn(Map.of("id", 1L, "nombreCompleto", "Juan Pérez"));
+        when(apiClientService.listarEntidades()).thenReturn(List.of(Map.of("id", 2L, "razonSocial", "Comedor Sol")));
+        when(apiClientService.crearDonacionSegmentada(eq(1L), any(), eq(2L))).thenReturn(true);
+
+        mockMvc.perform(get("/registro")
+                        .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, donanteSession))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/chofer?rutaId=RUTA-1"))
+                .andExpect(redirectedUrl("/donante/nueva-donacion"));
+
+        mockMvc.perform(get("/donante/nueva-donacion")
+                        .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, donanteSession))
+                .andExpect(status().isOk())
+                .andExpect(view().name("donante/nueva_donacion"))
+                .andExpect(model().attributeExists("donanteId", "entidades"));
+
+        mockMvc.perform(post("/donante/donar")
+                        .param("donanteId", "1")
+                        .param("entidadId", "2")
+                        .param("categoria", "Alimentos")
+                        .param("subcategoria", "Arroz")
+                        .param("descripcion", "Arroz largo fino")
+                        .param("cantidad", "15")
+                        .param("unidadMedida", "KG")
+                        .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, donanteSession))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/donante/donaciones"))
                 .andExpect(flash().attributeExists("mensajeExito"));
     }
 
@@ -857,12 +878,11 @@ class FrontendControllersTest {
     }
 
     @Test
-    @DisplayName("Flujo Chofer: Arribo en puerta, Confirmar con fotos, Fallida y Comprobante JSON")
+    @DisplayName("Flujo Chofer: Arribo en puerta, Fallida, Comprobante JSON y Finalizar ruta")
     void testFlujoCompletoChoferLlegadaYConfirmacion() throws Exception {
         UserSession choferSession = new UserSession("chofer1", "Carlos Chofer", "chofer@donatrack.org", "ROLE_CHOFER");
 
         when(apiClientService.registrarArriboSedePorDonacion(eq(100L), any())).thenReturn(true);
-        when(apiClientService.confirmarEntregaPorDonacion(eq(100L), any(), any(), any(), any())).thenReturn(true);
         when(apiClientService.registrarEntregaFallidaPorDonacion(eq(100L), any(), anyBoolean())).thenReturn(true);
         when(apiClientService.obtenerComprobanteEntregaPorDonacion(100L)).thenReturn(Map.of(
                 "idDonacion", 100L,
@@ -882,19 +902,7 @@ class FrontendControllersTest {
                 .andExpect(redirectedUrl("/chofer?rutaId=RUTA-1"))
                 .andExpect(flash().attributeExists("mensajeExito"));
 
-        // 2. Confirmación acta conjunta chofer + receptor
-        mockMvc.perform(post("/chofer/entregas/100/confirmar")
-                        .param("rutaId", "RUTA-1")
-                        .param("receptorNombre", "Laura Gómez")
-                        .param("receptorDni", "30111222")
-                        .param("fotoUrl", "https://img.test/entrega.jpg")
-                        .param("observaciones", "Recepción conforme")
-                        .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, choferSession))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/chofer?rutaId=RUTA-1"))
-                .andExpect(flash().attributeExists("mensajeExito"));
-
-        // 3. Consulta de comprobante digital JSON
+        // 2. Consulta de comprobante digital JSON
         mockMvc.perform(get("/chofer/comprobante/donacion/100")
                         .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, choferSession))
                 .andExpect(status().isOk())
@@ -902,7 +910,7 @@ class FrontendControllersTest {
                 .andExpect(jsonPath("$.estado").value("ENTREGADA"))
                 .andExpect(jsonPath("$.receptorNombre").value("Laura Gómez"));
 
-        // 4. Incidencia / Falla
+        // 3. Incidencia / Falla
         mockMvc.perform(post("/chofer/entregas/100/fallida")
                         .param("rutaId", "RUTA-1")
                         .param("motivo", "Sede cerrada")
@@ -912,7 +920,7 @@ class FrontendControllersTest {
                 .andExpect(redirectedUrl("/chofer?rutaId=RUTA-1"))
                 .andExpect(flash().attributeExists("mensajeExito"));
 
-        // 5. Finalizar ruta
+        // 4. Finalizar ruta
         mockMvc.perform(post("/chofer/rutas/RUTA-1/finalizar")
                         .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, choferSession))
                 .andExpect(status().is3xxRedirection())

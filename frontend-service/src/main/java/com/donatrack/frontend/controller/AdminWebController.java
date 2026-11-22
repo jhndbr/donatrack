@@ -24,6 +24,9 @@ public class AdminWebController {
     private final ApiClientService apiClient;
     private final RestTemplate restTemplate;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.donatrack.frontend.security.AuthService authService;
+
     public AdminWebController(ApiClientService apiClient, RestTemplate restTemplate) {
         this.apiClient = apiClient;
         this.restTemplate = restTemplate;
@@ -59,17 +62,45 @@ public class AdminWebController {
 
     @PostMapping("/camiones")
     public String registrarCamion(@RequestParam("patente") String patente,
+                                  @RequestParam(value = "marcaModelo", required = false) String marcaModelo,
                                   @RequestParam("capacidadVolumenM3") double capacidadVolumenM3,
                                   @RequestParam("alturaM") double alturaM,
                                   @RequestParam("capacidadPesoKg") double capacidadPesoKg,
-                                  Model model) {
-        Map<String, Object> body = Map.of(
-                "patente", patente,
-                "capacidadVolumenM3", capacidadVolumenM3,
-                "alturaM", alturaM,
-                "capacidadPesoKg", capacidadPesoKg
-        );
-        apiClient.registrarCamion(body);
+                                  @RequestParam(value = "choferNombre", required = false) String choferNombre,
+                                  @RequestParam(value = "choferUsuario", required = false) String choferUsuario,
+                                  @RequestParam(value = "choferPassword", required = false) String choferPassword,
+                                  RedirectAttributes redirectAttrs) {
+        String patenteNorm = patente != null ? patente.trim().toUpperCase() : "";
+        String usuarioFinal = (choferUsuario != null && !choferUsuario.isBlank())
+                ? choferUsuario.trim().toLowerCase()
+                : "chofer." + patenteNorm.toLowerCase().replaceAll("[^a-z0-9]", "") + "@donatrack.org";
+        String passwordFinal = (choferPassword != null && !choferPassword.isBlank())
+                ? choferPassword.trim()
+                : "chofer123";
+        String nombreFinal = (choferNombre != null && !choferNombre.isBlank())
+                ? choferNombre.trim()
+                : "Chofer " + patenteNorm;
+
+        Map<String, Object> body = new java.util.HashMap<>();
+        body.put("patente", patenteNorm);
+        if (marcaModelo != null && !marcaModelo.isBlank()) body.put("marcaModelo", marcaModelo.trim());
+        body.put("capacidadVolumenM3", capacidadVolumenM3);
+        body.put("alturaM", alturaM);
+        body.put("capacidadPesoKg", capacidadPesoKg);
+        body.put("choferNombre", nombreFinal);
+        body.put("choferUsuario", usuarioFinal);
+
+        boolean ok = apiClient.registrarCamion(body);
+        if (ok) {
+            if (authService != null) {
+                authService.registrarChofer(usuarioFinal, passwordFinal, nombreFinal);
+            }
+            redirectAttrs.addFlashAttribute("mensajeExito",
+                    "Camión " + patenteNorm + " registrado. Cuenta de chofer creada — Usuario: " + usuarioFinal + " | Contraseña: " + passwordFinal);
+        } else {
+            redirectAttrs.addFlashAttribute("mensajeError",
+                    "No se pudo registrar el camión " + patenteNorm + ". Verifique el formato de patente (6 a 10 caracteres alfanuméricos, ej. AE789XY) o si ya existe.");
+        }
         return "redirect:/admin/camiones";
     }
 
@@ -89,25 +120,38 @@ public class AdminWebController {
     @PostMapping("/camiones/{id}/actualizar")
     public String actualizarCamion(@PathVariable("id") String id,
                                    @RequestParam(value = "patente", required = false) String patente,
+                                   @RequestParam(value = "marcaModelo", required = false) String marcaModelo,
                                    @RequestParam(value = "capacidadVolumenM3", required = false) Double capacidadVolumenM3,
                                    @RequestParam(value = "alturaM", required = false) Double alturaM,
                                    @RequestParam(value = "capacidadPesoKg", required = false) Double capacidadPesoKg,
+                                   @RequestParam(value = "choferNombre", required = false) String choferNombre,
+                                   @RequestParam(value = "choferUsuario", required = false) String choferUsuario,
+                                   @RequestParam(value = "choferPassword", required = false) String choferPassword,
                                    @RequestParam(value = "activo", required = false) Boolean activo,
                                    @RequestParam(value = "estado", required = false) String estado,
                                    RedirectAttributes redirectAttrs) {
         Map<String, Object> body = new java.util.HashMap<>();
         if (patente != null && !patente.isBlank()) body.put("patente", patente);
+        if (marcaModelo != null && !marcaModelo.isBlank()) body.put("marcaModelo", marcaModelo);
         if (capacidadVolumenM3 != null) body.put("capacidadVolumenM3", capacidadVolumenM3);
         if (alturaM != null) body.put("alturaM", alturaM);
         if (capacidadPesoKg != null) body.put("capacidadPesoKg", capacidadPesoKg);
+        if (choferNombre != null && !choferNombre.isBlank()) body.put("choferNombre", choferNombre);
+        if (choferUsuario != null && !choferUsuario.isBlank()) body.put("choferUsuario", choferUsuario);
         if (activo != null) body.put("activo", activo);
         if (estado != null && !estado.isBlank()) body.put("estado", estado);
 
         boolean ok = apiClient.actualizarCamion(id, body);
         if (ok) {
-            redirectAttrs.addFlashAttribute("mensajeExito", "Camión " + id + " actualizado exitosamente.");
+            if (authService != null && choferUsuario != null && !choferUsuario.isBlank()
+                    && choferPassword != null && !choferPassword.isBlank()) {
+                authService.registrarChofer(choferUsuario, choferPassword, choferNombre);
+            }
+            String estadoTxt = Boolean.TRUE.equals(activo) ? "reactivado"
+                    : (Boolean.FALSE.equals(activo) ? "desactivado" : "actualizado");
+            redirectAttrs.addFlashAttribute("mensajeExito", "Camión " + (patente != null ? patente : id) + " " + estadoTxt + " exitosamente.");
         } else {
-            redirectAttrs.addFlashAttribute("mensajeError", "No se pudo actualizar el camión " + id + ".");
+            redirectAttrs.addFlashAttribute("mensajeError", "No se pudo actualizar el camión " + (patente != null ? patente : id) + ". Verifique si tiene rutas activas.");
         }
         return "redirect:/admin/camiones";
     }
@@ -201,11 +245,27 @@ public class AdminWebController {
     public String rankings(Model model,
                            @RequestParam(value = "anio", required = false) Integer anio,
                            @RequestParam(value = "mes", required = false) Integer mes) {
-        List<Map<String, Object>> ranking = apiClient.obtenerRankingMensual(anio, mes);
+        java.time.LocalDate hoy = java.time.LocalDate.now();
+        int anioFinal = anio != null ? anio : hoy.getYear();
+        int mesFinal = mes != null ? mes : hoy.getMonthValue();
+        List<Map<String, Object>> ranking = apiClient.obtenerRankingMensual(anioFinal, mesFinal);
         model.addAttribute("rankings", ranking);
-        model.addAttribute("anio", anio != null ? anio : 2026);
-        model.addAttribute("mes", mes != null ? mes : 10);
+        model.addAttribute("anio", anioFinal);
+        model.addAttribute("mes", mesFinal);
         return "admin/rankings";
+    }
+
+    @PostMapping("/rankings/calcular")
+    public String calcularRankingAhora(@RequestParam(value = "anio", required = false) Integer anio,
+                                       @RequestParam(value = "mes", required = false) Integer mes,
+                                       RedirectAttributes redirectAttrs) {
+        java.time.LocalDate hoy = java.time.LocalDate.now();
+        int anioFinal = anio != null ? anio : hoy.getYear();
+        int mesFinal = mes != null ? mes : hoy.getMonthValue();
+        List<Map<String, Object>> resultado = apiClient.forzarCalculoRankingMensual(anioFinal, mesFinal);
+        redirectAttrs.addFlashAttribute("mensajeExito",
+                "Ranking mensual recalculado para " + mesFinal + "/" + anioFinal + " (" + resultado.size() + " participantes).");
+        return "redirect:/admin/rankings?anio=" + anioFinal + "&mes=" + mesFinal;
     }
 
     @GetMapping("/donaciones/nueva")

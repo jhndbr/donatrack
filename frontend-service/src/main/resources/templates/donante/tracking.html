@@ -1,153 +1,196 @@
 <!DOCTYPE html>
 <html lang="es" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout(~{::title}, ~{::content})}">
 <head>
-    <title>Seguimiento de envíos — DonaTrack</title>
+    <title>Seguimiento de estado de donaciones — DonaTrack</title>
 </head>
 <body>
 <div th:fragment="content">
     <div class="page-header">
         <div>
-            <h1>Seguimiento de envíos</h1>
-            <p>Ubicación de las unidades de transporte y estado actual de tus donaciones.</p>
+            <h1>Seguimiento de estado de donaciones</h1>
+            <p>Trazabilidad etapa por etapa de tus aportes desde su recepción en depósito hasta la entrega confirmada en destino.</p>
         </div>
         <div class="d-flex gap-2">
+            <a href="/donante/nueva-donacion" class="btn btn-dt-primary btn-sm">Realizar donación</a>
             <a href="/donante/donaciones" class="btn btn-outline-secondary btn-sm">Mis donaciones</a>
             <a href="/donante" class="btn btn-outline-secondary btn-sm">Volver</a>
         </div>
     </div>
 
-    <div class="row g-4 mb-4">
-        <div class="col-lg-4" th:if="${!#lists.isEmpty(misDonaciones)}">
-            <div class="card h-100">
-                <div class="card-header">
-                    <h2 class="h6 fw-semibold mb-0">Envíos activos</h2>
-                </div>
-                <div class="list-group list-group-flush" style="max-height: 440px; overflow-y: auto;">
-                    <div th:each="d : ${misDonaciones}" class="list-group-item p-3">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="font-monospace small fw-semibold text-dark"
-                                  th:text="${d.id != null ? 'DON-' + #numbers.formatInteger(d.id, 4) : 'DON-0000'}">DON-0019</span>
-                            <span th:class="'badge-status status-' + ${d.estado}"
-                                  th:text="${d.estado == 'EN_DEPOSITO' ? 'En depósito' : (d.estado == 'ASIGNACION_REALIZADA' ? 'Asignada' : (d.estado == 'LISTA_PARA_ENTREGAR' ? 'Lista para envío' : (d.estado == 'EN_TRASLADO' ? 'En traslado' : (d.estado == 'ENTREGADA' ? 'Entregada' : d.estado))))}">En depósito</span>
-                        </div>
-                        <div class="fw-medium small text-dark" th:text="${d.subcategoria + ' (' + d.cantidad + ' ' + d.unidadMedida + ')'}">Recurso</div>
-                        <div class="small text-muted mt-1" th:text="${d.entidadAsignada != null ? d.entidadAsignada.razonSocial : 'Pendiente de asignación'}">Entidad</div>
+    <div th:if="${#lists.isEmpty(misDonaciones)}" class="card p-5 text-center">
+        <h2 class="h6 fw-semibold text-dark mb-1">Aún no registras donaciones</h2>
+        <p class="text-muted small mb-3 mx-auto">Cuando declares un aporte podrás consultar aquí cada etapa de su estado operativo.</p>
+        <div>
+            <a href="/donante/nueva-donacion" class="btn btn-dt-primary btn-sm">Registrar mi primera donación</a>
+        </div>
+    </div>
+
+    <div class="d-flex flex-column gap-3" th:if="${!#lists.isEmpty(misDonaciones)}">
+        <div th:each="d : ${misDonaciones}"
+             class="card p-4"
+             th:id="'donacion-' + ${d.id}"
+             th:style="${donacionIdSeleccionada != null and donacionIdSeleccionada == d.id} ? 'border-color: var(--color-primary) !important; box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.15) !important;' : ''">
+
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3 pb-3 border-bottom">
+                <div>
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <span class="font-monospace fw-bold text-dark"
+                              th:text="${d.id != null ? 'DON-' + #numbers.formatInteger(d.id, 4) : 'DON-0000'}">DON-0001</span>
+                        <span th:class="'badge-status status-' + ${d.estado}"
+                              th:text="${d.estado == 'EN_DEPOSITO' ? 'En depósito' : (d.estado == 'ASIGNACION_REALIZADA' ? 'Asignada a entidad' : (d.estado == 'LISTA_PARA_ENTREGAR' ? 'Lista para envío' : (d.estado == 'EN_TRASLADO' ? 'En traslado' : (d.estado == 'ENTREGADA' ? 'Entregada en destino' : (d.estado == 'ENTREGA_FALLIDA' ? 'Incidencia en entrega' : d.estado)))))}">En depósito</span>
+                    </div>
+                    <div class="fw-semibold text-dark" th:text="${d.cantidad + ' ' + d.unidadMedida + ' de ' + d.subcategoria}">10 kg de arroz</div>
+                    <div class="small text-muted mt-1">
+                        <span>Recepción: <strong class="text-secondary font-monospace" th:text="${d.fechaRecepcion != null ? #strings.substring(d.fechaRecepcion, 0, 10) : 'Reciente'}">2026-10-10</strong></span>
+                        <span class="mx-2">•</span>
+                        <span>Entidad destino:
+                            <strong class="text-dark" th:if="${d.entidadAsignada != null}" th:text="${d.entidadAsignada.razonSocial}">Comedor Esperanza</strong>
+                            <span class="text-muted" th:if="${d.entidadAsignada == null}">En evaluación (Matchmaking)</span>
+                        </span>
+                        <span th:if="${d.entidadAsignada != null and d.entidadAsignada.direccion != null}" class="text-muted" th:text="' (' + ${d.entidadAsignada.direccion} + ')'"></span>
                     </div>
                 </div>
-            </div>
-        </div>
-
-        <div th:class="${!#lists.isEmpty(misDonaciones) ? 'col-lg-8' : 'col-12'}">
-            <div class="card overflow-hidden h-100">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h2 class="h6 fw-semibold mb-0">Mapa de rutas</h2>
-                    <span class="small text-muted">CABA y AMBA</span>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary"
+                            th:data-id="${d.id}"
+                            onclick="cargarHistorialSeguimiento(this.getAttribute('data-id'))">
+                        Ver historial de auditoría
+                    </button>
+                    <a th:if="${d.estado == 'ENTREGADA'}" href="/comprobantes" class="btn btn-sm btn-dt-primary">
+                        Ver comprobante
+                    </a>
                 </div>
-                <div class="card-body p-0">
-                    <div id="trackingMap" class="map-container" style="height: 440px; border-radius: 0;"></div>
+            </div>
+
+            <!-- Línea de progreso de estados de la donación -->
+            <th:block th:with="paso=${d.estado == 'EN_DEPOSITO' ? 1 : (d.estado == 'ASIGNACION_REALIZADA' ? 2 : (d.estado == 'LISTA_PARA_ENTREGAR' ? 3 : (d.estado == 'EN_TRASLADO' ? 4 : (d.estado == 'ENTREGADA' ? 5 : 0))))}">
+                <div class="row g-2" th:if="${paso > 0}">
+                    <div class="col-sm-6 col-md">
+                        <div class="p-2 rounded-2 border h-100"
+                             th:classappend="${paso >= 1 ? 'bg-light border-success-subtle' : 'text-muted'}">
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <i th:class="${paso >= 1 ? 'fa-solid fa-circle-check text-success small' : 'fa-regular fa-circle text-muted small'}"></i>
+                                <span class="small fw-semibold text-dark">1. En depósito</span>
+                            </div>
+                            <div class="text-muted" style="font-size: 0.75rem;">Ingresada y clasificada en almacén central.</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-md">
+                        <div class="p-2 rounded-2 border h-100"
+                             th:classappend="${paso >= 2 ? 'bg-light border-success-subtle' : 'text-muted'}">
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <i th:class="${paso >= 2 ? 'fa-solid fa-circle-check text-success small' : 'fa-regular fa-circle text-muted small'}"></i>
+                                <span class="small fw-semibold text-dark">2. Asignada</span>
+                            </div>
+                            <div class="text-muted" style="font-size: 0.75rem;"
+                                 th:text="${d.entidadAsignada != null ? 'Asignada a ' + d.entidadAsignada.razonSocial : 'Pendiente de vinculación con entidad'}">Asignada</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-md">
+                        <div class="p-2 rounded-2 border h-100"
+                             th:classappend="${paso >= 3 ? 'bg-light border-success-subtle' : 'text-muted'}">
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <i th:class="${paso >= 3 ? 'fa-solid fa-circle-check text-success small' : 'fa-regular fa-circle text-muted small'}"></i>
+                                <span class="small fw-semibold text-dark">3. Lista para envío</span>
+                            </div>
+                            <div class="text-muted" style="font-size: 0.75rem;">Preparada en lote para despacho logístico.</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-md">
+                        <div class="p-2 rounded-2 border h-100"
+                             th:classappend="${paso >= 4 ? 'bg-light border-success-subtle' : 'text-muted'}">
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <i th:class="${paso >= 4 ? 'fa-solid fa-circle-check text-success small' : 'fa-regular fa-circle text-muted small'}"></i>
+                                <span class="small fw-semibold text-dark">4. En traslado</span>
+                            </div>
+                            <div class="text-muted" style="font-size: 0.75rem;">En distribución hacia la entidad receptora.</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-md">
+                        <div class="p-2 rounded-2 border h-100"
+                             th:classappend="${paso >= 5 ? 'bg-light border-success-subtle' : 'text-muted'}">
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <i th:class="${paso >= 5 ? 'fa-solid fa-circle-check text-success small' : 'fa-regular fa-circle text-muted small'}"></i>
+                                <span class="small fw-semibold text-dark">5. Entregada</span>
+                            </div>
+                            <div class="text-muted" style="font-size: 0.75rem;">Recepción confirmada por la entidad beneficiaria.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div th:if="${d.estado == 'ENTREGA_FALLIDA'}" class="alert alert-danger py-2 px-3 small mb-0">
+                    <strong>Incidencia registrada en la entrega:</strong>
+                    <span th:text="${d.justificacionFalla != null ? d.justificacionFalla : 'El envío regresó a depósito para su replanificación.'}"></span>
+                </div>
+            </th:block>
+        </div>
+    </div>
+
+    <!-- Modal Historial -->
+    <div class="modal fade" id="historialSeguimientoModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border rounded-3">
+                <div class="modal-header border-bottom py-3">
+                    <h5 class="modal-title fw-semibold h6 mb-0">Historial de estados de la donación</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div id="historialSeguimientoLoading" class="text-center py-4">
+                        <div class="spinner-border spinner-border-sm text-secondary" role="status"></div>
+                        <p class="text-muted small mt-2 mb-0">Consultando registros...</p>
+                    </div>
+                    <ul class="list-group list-group-flush" id="historialSeguimientoLista" style="display: none;">
+                    </ul>
+                </div>
+                <div class="modal-footer border-top bg-light py-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Lista de Camiones Activos -->
-    <div class="card overflow-hidden">
-        <div class="card-header">
-            <h2 class="h6 fw-semibold mb-0">Unidades de transporte</h2>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead>
-                    <tr>
-                        <th>Dominio</th>
-                        <th>Posición / Capacidad</th>
-                        <th>Carga máxima</th>
-                        <th>Velocidad</th>
-                        <th>Último reporte</th>
-                        <th>Estado</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr th:if="${#lists.isEmpty(camiones) and #lists.isEmpty(flotaEnVivo)}">
-                        <td colspan="6" class="text-center text-muted py-4">No hay unidades registradas en flota.</td>
-                    </tr>
-                    <tr th:each="c : ${!#lists.isEmpty(flotaEnVivo) ? flotaEnVivo : camiones}">
-                        <td class="fw-semibold font-monospace" th:text="${c.patente}">AE789XY</td>
-                        <td class="small font-monospace" th:text="${c['latitud'] != null ? (c['latitud'] + ', ' + c['longitud']) : ((c['capacidadVolumenM3'] != null ? c['capacidadVolumenM3'] : '20.0') + ' m³')}">20.0 m³</td>
-                        <td th:text="${(c['capacidadPesoKg'] != null ? c['capacidadPesoKg'] : '3500') + ' kg'}">3500 kg</td>
-                        <td>
-                            <span class="small text-secondary" th:text="${c['velocidadKmH'] != null ? c['velocidadKmH'] + ' km/h' : (c['velocidadKmh'] != null ? c['velocidadKmh'] + ' km/h' : (c['ubicacionActual'] != null and c['ubicacionActual']['velocidadKmH'] != null ? c['ubicacionActual']['velocidadKmH'] + ' km/h' : 'En tránsito'))}">40 km/h</span>
-                        </td>
-                        <td class="small text-muted font-monospace"
-                            th:text="${c['ultimaActualizacion'] != null ? c['ultimaActualizacion'] : (c['timestamp'] != null ? c['timestamp'] : (c['ubicacionActual'] != null and c['ubicacionActual']['timestamp'] != null ? c['ubicacionActual']['timestamp'] : 'Reciente'))}">Reciente</td>
-                        <td>
-                            <span class="badge-status status-ENTREGADA">Operativo</span>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-    </div>
+    <script>
+        function cargarHistorialSeguimiento(donacionId) {
+            var modal = new bootstrap.Modal(document.getElementById('historialSeguimientoModal'));
+            document.getElementById('historialSeguimientoLoading').style.display = 'block';
+            document.getElementById('historialSeguimientoLista').style.display = 'none';
+            document.getElementById('historialSeguimientoLista').innerHTML = '';
+            modal.show();
 
-    <script th:inline="javascript">
-        document.addEventListener('DOMContentLoaded', function() {
-            var map = L.map('trackingMap').setView([-34.6037, -58.4000], 12);
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '&copy; OpenStreetMap contributors'
-            }).addTo(map);
+            fetch('/donante/donaciones/' + donacionId + '/historial')
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('historialSeguimientoLoading').style.display = 'none';
+                    var lista = document.getElementById('historialSeguimientoLista');
+                    lista.style.display = 'block';
 
-            var depositoIcon = L.divIcon({
-                className: 'custom-deposito-icon',
-                html: "<div style='background-color:#0f172a;color:white;padding:6px;border-radius:6px;text-align:center;width:30px;height:30px;font-size:12px;'><i class='fa-solid fa-warehouse'></i></div>",
-                iconSize: [30, 30],
-                iconAnchor: [15, 15]
-            });
-
-            L.marker([-34.5985, -58.4201], { icon: depositoIcon }).addTo(map)
-                .bindPopup("<b>Depósito Central</b><br>Av. Belgrano 1450, CABA");
-
-            var comedorIcon = L.divIcon({
-                className: 'custom-comedor-icon',
-                html: "<div style='background-color:#0f766e;color:white;padding:6px;border-radius:6px;text-align:center;width:30px;height:30px;font-size:12px;'><i class='fa-solid fa-building'></i></div>",
-                iconSize: [30, 30],
-                iconAnchor: [15, 15]
-            });
-
-            var camionIcon = L.divIcon({
-                className: 'custom-camion-icon',
-                html: "<div style='background-color:#0284c7;color:white;padding:6px;border-radius:50%;text-align:center;width:32px;height:32px;font-size:13px;'><i class='fa-solid fa-truck'></i></div>",
-                iconSize: [32, 32],
-                iconAnchor: [16, 16]
-            });
-
-            var misDonaciones = /*[[${misDonaciones}]]*/ [];
-            if (misDonaciones && misDonaciones.length > 0) {
-                misDonaciones.forEach(function(d, idx) {
-                    if (d.entidadAsignada) {
-                        var ent = d.entidadAsignada;
-                        var lat = ent.latitud || (-34.6100 - (idx * 0.008));
-                        var lng = ent.longitud || (-58.3900 - (idx * 0.008));
-                        var razon = ent.razonSocial || "Entidad Beneficiaria";
-                        var dir = ent.direccion || "CABA";
-                        L.marker([lat, lng], { icon: comedorIcon }).addTo(map)
-                            .bindPopup("<b>" + razon + "</b><br>" + dir + "<br><small>" + (d.subcategoria || "") + "</small>");
-                        L.polyline([ [-34.5985, -58.4201], [lat, lng] ], { color: '#0f766e', weight: 2, dashArray: '5, 6', opacity: 0.7 }).addTo(map);
+                    if (!data || data.length === 0) {
+                        lista.innerHTML = '<li class="list-group-item text-muted text-center small">Sin cambios de estado adicionales.</li>';
+                        return;
                     }
-                });
-            }
 
-            var flotaEnVivo = /*[[${flotaEnVivo}]]*/ [];
-            if (flotaEnVivo && flotaEnVivo.length > 0) {
-                flotaEnVivo.forEach(function(c) {
-                    var lat = c.latitud || (c.ubicacionActual && c.ubicacionActual.latitud) || -34.6065;
-                    var lng = c.longitud || (c.ubicacionActual && c.ubicacionActual.longitud) || -58.3980;
-                    var patente = c.patente || c.idCamion || "Unidad";
-                    var vel = (c.velocidadKmh || c.velocidadKmH || c.velocidad || "38") + " km/h";
-                    L.marker([lat, lng], { icon: camionIcon }).addTo(map)
-                        .bindPopup("<b>Unidad " + patente + "</b><br>Velocidad: " + vel);
+                    data.forEach(item => {
+                        var fecha = item.fechaHora ? item.fechaHora.replace('T', ' ').substring(0, 19) : 'Fecha no disponible';
+                        var li = document.createElement('li');
+                        li.className = 'list-group-item px-0 py-2 border-bottom';
+                        li.innerHTML = `
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="badge-status status-${item.estadoNuevo}">${item.estadoNuevo}</span>
+                                <small class="text-muted font-monospace">${fecha}</small>
+                            </div>
+                            <div class="small text-dark fw-medium">${item.motivo || 'Actualización de estado'}</div>
+                            <div class="small text-muted">Operador: ${item.usuario || 'Sistema'}</div>
+                        `;
+                        lista.appendChild(li);
+                    });
+                })
+                .catch(err => {
+                    document.getElementById('historialSeguimientoLoading').style.display = 'none';
+                    var lista = document.getElementById('historialSeguimientoLista');
+                    lista.style.display = 'block';
+                    lista.innerHTML = '<li class="list-group-item text-danger text-center small">No se pudo cargar el historial.</li>';
                 });
-            }
-        });
+        }
     </script>
 </div>
 </body>

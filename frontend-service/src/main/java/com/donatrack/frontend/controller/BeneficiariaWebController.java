@@ -491,12 +491,15 @@ public class BeneficiariaWebController {
     @GetMapping("/tracking")
     public String tracking(Model model,
                            @RequestParam(value = "entidadId", required = false) Long entidadId,
+                           @RequestParam(value = "donacionId", required = false) Long donacionId,
                            HttpSession session) {
         Long resolvedId = resolveEntidadId(session, entidadId);
         List<Map<String, Object>> camiones = apiClient.listarCamiones();
         List<Map<String, Object>> flotaEnVivo = apiClient.obtenerFlotaEnVivo();
+        List<Map<String, Object>> rutas = apiClient.listarRutas();
         List<Map<String, Object>> entidades = apiClient.listarEntidades();
         List<Map<String, Object>> todas = apiClient.listarDonaciones(null);
+        Map<Object, String> estadoParadaPorDonacion = construirMapaEstadoParadas();
 
         Map<String, Object> entidadActual = entidades.stream()
                 .filter(e -> {
@@ -518,9 +521,13 @@ public class BeneficiariaWebController {
 
         model.addAttribute("entidadId", resolvedId);
         model.addAttribute("entidadActual", entidadActual);
+        model.addAttribute("entidades", entidades);
         model.addAttribute("misDonaciones", misDonaciones);
+        model.addAttribute("donacionIdSeleccionada", donacionId);
         model.addAttribute("camiones", camiones);
         model.addAttribute("flotaEnVivo", flotaEnVivo);
+        model.addAttribute("rutas", rutas);
+        model.addAttribute("estadoParadaPorDonacion", estadoParadaPorDonacion);
         return "beneficiaria/tracking";
     }
 

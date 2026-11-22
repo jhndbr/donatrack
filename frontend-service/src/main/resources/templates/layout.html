@@ -461,6 +461,9 @@
                         <a class="nav-link" href="/donante">Portal Donante</a>
                     </li>
                     <li class="nav-item" th:if="${session.userSession != null and session.userSession.isDonante()}">
+                        <a class="nav-link text-white fw-semibold" href="/donante/nueva-donacion">Realizar donación</a>
+                    </li>
+                    <li class="nav-item" th:if="${session.userSession != null and session.userSession.isDonante()}">
                         <a class="nav-link" href="/donante/donaciones">Mis donaciones</a>
                     </li>
                     <li class="nav-item" th:if="${session.userSession != null and session.userSession.isBeneficiaria()}">
@@ -468,6 +471,9 @@
                     </li>
                     <li class="nav-item" th:if="${session.userSession != null and session.userSession.isBeneficiaria()}">
                         <a class="nav-link" href="/beneficiaria/necesidades">Necesidades</a>
+                    </li>
+                    <li class="nav-item" th:if="${session.userSession != null and session.userSession.isBeneficiaria()}">
+                        <a class="nav-link" href="/beneficiaria/tracking">Seguimiento en mapa</a>
                     </li>
                     <li class="nav-item" th:if="${session.userSession != null and session.userSession.isChofer()}">
                         <a class="nav-link text-white fw-semibold" href="/chofer">Hoja de ruta</a>

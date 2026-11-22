@@ -26,29 +26,50 @@
     </div>
 
     <div class="row g-4">
-        <!-- Formulario Alta Camión -->
+        <!-- Formulario Alta Camión y Chofer -->
         <div class="col-lg-4">
             <div class="card p-4">
-                <h6 class="fw-bold text-dark mb-3">Registrar nueva unidad</h6>
+                <h6 class="fw-bold text-dark mb-1">Registrar nueva unidad y chofer</h6>
+                <p class="small text-muted mb-3">Al registrar un camión se genera automáticamente el usuario y contraseña del chofer para ingresar al portal <code>/chofer</code>.</p>
                 <form action="/admin/camiones" method="post">
-                    <div class="mb-3">
+                    <div class="mb-2">
                         <label class="form-label">Patente / Dominio</label>
                         <input type="text" name="patente" class="form-control" placeholder="Ej. AE789XY" required>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label">Capacidad de volumen (m³)</label>
-                        <input type="number" step="0.1" name="capacidadVolumenM3" class="form-control" placeholder="20.0" required>
+                    <div class="mb-2">
+                        <label class="form-label">Marca y modelo</label>
+                        <input type="text" name="marcaModelo" class="form-control" placeholder="Ej. Mercedes-Benz Sprinter 416">
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-4">
+                            <label class="form-label small">Volumen (m³)</label>
+                            <input type="number" step="0.1" name="capacidadVolumenM3" class="form-control" placeholder="20.0" required>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small">Altura (m)</label>
+                            <input type="number" step="0.1" name="alturaM" class="form-control" placeholder="3.0" required>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small">Carga (kg)</label>
+                            <input type="number" step="10" name="capacidadPesoKg" class="form-control" placeholder="3500" required>
+                        </div>
+                    </div>
+                    <hr class="my-3">
+                    <div class="small fw-semibold text-dark mb-2"><i class="fa-solid fa-id-card me-1 text-primary"></i>Cuenta del Chofer</div>
+                    <div class="mb-2">
+                        <label class="form-label small">Nombre completo del chofer</label>
+                        <input type="text" name="choferNombre" class="form-control" placeholder="Ej. Roberto Díaz">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small">Usuario / Email (opcional)</label>
+                        <input type="text" name="choferUsuario" class="form-control" placeholder="Auto: chofer.<patente>@donatrack.org">
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Altura máxima (m)</label>
-                        <input type="number" step="0.1" name="alturaM" class="form-control" placeholder="3.0" required>
-                    </div>
-                    <div class="mb-4">
-                        <label class="form-label">Capacidad de carga (kg)</label>
-                        <input type="number" step="10" name="capacidadPesoKg" class="form-control" placeholder="3500.0" required>
+                        <label class="form-label small">Contraseña inicial (opcional)</label>
+                        <input type="password" name="choferPassword" class="form-control" placeholder="Por defecto: chofer123">
                     </div>
                     <button type="submit" class="btn btn-dt-primary w-100">
-                        Guardar camión en flota
+                        Guardar camión y crear chofer
                     </button>
                 </form>
             </div>
@@ -65,40 +86,54 @@
                     <table class="table table-hover align-middle mb-0">
                         <thead>
                             <tr>
-                                <th class="ps-4">Patente</th>
-                                <th>Volumen</th>
-                                <th>Altura</th>
-                                <th>Carga máx.</th>
+                                <th class="ps-4">Patente / Modelo</th>
+                                <th>Chofer asignado</th>
+                                <th>Capacidades</th>
                                 <th>Estado</th>
                                 <th class="text-end pe-4">Acción</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr th:if="${#lists.isEmpty(camiones)}">
-                                <td colspan="6" class="text-center py-4 text-muted">No hay camiones registrados en la flota.</td>
+                                <td colspan="5" class="text-center py-4 text-muted">No hay camiones registrados en la flota.</td>
                             </tr>
                             <tr th:each="c : ${camiones}">
-                                <td class="ps-4 font-monospace fw-bold text-dark" th:text="${c.patente}">AE789XY</td>
-                                <td th:text="${c.capacidadVolumenM3} + ' m³'">20.0 m³</td>
-                                <td th:text="${c.alturaM} + ' m'">3.0 m</td>
-                                <td th:text="${c.capacidadPesoKg} + ' kg'">3500 kg</td>
+                                <td class="ps-4">
+                                    <div class="font-monospace fw-bold text-dark" th:text="${c['patente']}">AE789XY</div>
+                                    <small class="text-muted" th:text="${c['marcaModelo'] != null ? c['marcaModelo'] : 'Unidad Utilitaria'}">Mercedes-Benz</small>
+                                </td>
                                 <td>
-                                    <span th:if="${c.activo == null or c.activo == true}" class="badge bg-success-subtle text-success border border-success-subtle">Activo</span>
-                                    <span th:if="${c.activo == false}" class="badge bg-danger-subtle text-danger border border-danger-subtle" th:title="${c.motivoBaja}">De baja</span>
+                                    <div class="small fw-medium text-dark" th:text="${c['choferNombre'] != null ? c['choferNombre'] : 'Chofer Flota'}">Chofer</div>
+                                    <small class="text-muted font-monospace" th:text="${c['choferUsuario'] != null ? c['choferUsuario'] : 'chofer@donatrack.org'}">chofer@donatrack.org</small>
+                                </td>
+                                <td class="small">
+                                    <span th:text="${c['capacidadVolumenM3'] + ' m³'}">20.0 m³</span> ·
+                                    <span th:text="${c['alturaM'] + ' m'}">3.0 m</span> ·
+                                    <span th:text="${c['capacidadPesoKg'] + ' kg'}">3500 kg</span>
+                                </td>
+                                <td>
+                                    <span th:if="${c['activo'] == null or c['activo'] == true}" class="badge bg-success-subtle text-success border border-success-subtle">Activo</span>
+                                    <span th:if="${c['activo'] == false}" class="badge bg-danger-subtle text-danger border border-danger-subtle" th:title="${c['motivoBaja']}">Inactivo</span>
                                 </td>
                                 <td class="text-end pe-4">
                                     <div class="d-inline-flex gap-1">
-                                        <form th:action="@{'/admin/camiones/' + ${c.id != null ? c.id : c.patente} + '/actualizar'}" method="post" class="d-inline">
-                                            <input type="hidden" name="patente" th:value="${c.patente}">
-                                            <input type="hidden" name="capacidadVolumenM3" th:value="${c.capacidadVolumenM3}">
-                                            <input type="hidden" name="alturaM" th:value="${c.alturaM}">
-                                            <input type="hidden" name="capacidadPesoKg" th:value="${c.capacidadPesoKg}">
-                                            <input type="hidden" name="activo" th:value="${c.activo != null and !c.activo ? 'true' : 'false'}">
-                                            <button type="submit" class="btn btn-sm btn-outline-secondary" title="Cambiar estado de disponibilidad">
+                                        <form th:action="@{'/admin/camiones/' + ${c['id'] != null ? c['id'] : c['patente']} + '/actualizar'}" method="post" class="d-inline">
+                                            <input type="hidden" name="patente" th:value="${c['patente']}">
+                                            <input type="hidden" name="marcaModelo" th:value="${c['marcaModelo']}">
+                                            <input type="hidden" name="capacidadVolumenM3" th:value="${c['capacidadVolumenM3']}">
+                                            <input type="hidden" name="alturaM" th:value="${c['alturaM']}">
+                                            <input type="hidden" name="capacidadPesoKg" th:value="${c['capacidadPesoKg']}">
+                                            <input type="hidden" name="choferNombre" th:value="${c['choferNombre']}">
+                                            <input type="hidden" name="choferUsuario" th:value="${c['choferUsuario']}">
+                                            <input type="hidden" name="activo" th:value="${c['activo'] != null and !c['activo'] ? 'true' : 'false'}">
+                                            <button type="submit"
+                                                    th:class="${c['activo'] != null and !c['activo'] ? 'btn btn-sm btn-outline-success' : 'btn btn-sm btn-outline-secondary'}"
+                                                    th:text="${c['activo'] != null and !c['activo'] ? 'Reactivar' : 'Desactivar'}"
+                                                    title="Cambiar estado de disponibilidad">
                                                 Alternar estado
                                             </button>
                                         </form>
-                                        <form th:if="${c.activo == null or c.activo == true}" th:action="@{'/admin/camiones/' + ${c.id != null ? c.id : c.patente} + '/baja'}" method="post" class="d-inline"
+                                        <form th:if="${c['activo'] == null or c['activo'] == true}" th:action="@{'/admin/camiones/' + ${c['id'] != null ? c['id'] : c['patente']} + '/baja'}" method="post" class="d-inline"
                                               onsubmit="return confirm('¿Confirma que desea dar de baja esta unidad vehicular?');">
                                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Dar de baja camión">
                                                 Dar de baja

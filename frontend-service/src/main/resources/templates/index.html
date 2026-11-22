@@ -18,7 +18,8 @@
                     Cada envío se registra desde su ingreso a depósito hasta la confirmación fotográfica en destino.
                 </p>
                 <div class="d-flex flex-wrap gap-2">
-                    <a href="/registro" class="btn btn-dt-primary btn-lg">
+                    <a th:href="${session.userSession != null ? (session.userSession.isAdmin() ? '/admin/donaciones/nueva' : (session.userSession.isBeneficiaria() ? '/beneficiaria/necesidades' : '/donante/nueva-donacion')) : '/registro'}"
+                       class="btn btn-dt-primary btn-lg">
                         Registrar donación
                     </a>
                     <a href="/comprobantes" class="btn btn-outline-secondary btn-lg">
@@ -120,12 +121,14 @@
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <div>
                         <h2 class="h6 fw-semibold mb-0">Donaciones recientes</h2>
-                        <small class="text-muted">Últimos movimientos registrados en plataforma</small>
+                        <small class="text-muted">Haz clic en un envío para ubicar la entidad en el mapa</small>
                     </div>
-                    <a href="/donante/donaciones" class="btn btn-sm btn-outline-secondary">Ver todas</a>
+                    <a th:if="${session.userSession != null}"
+                       th:href="${session.userSession.isBeneficiaria() ? '/beneficiaria' : (session.userSession.isChofer() ? '/chofer' : '/donante/donaciones')}"
+                       class="btn btn-sm btn-outline-secondary">Ver todas</a>
                 </div>
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table class="table table-hover align-middle mb-0" id="tablaDonacionesRecientes">
                         <thead>
                             <tr>
                                 <th>Código</th>
@@ -139,12 +142,29 @@
                             <tr th:if="${#lists.isEmpty(donacionesDestacadas)}">
                                 <td colspan="5" class="text-center py-4 text-muted">Aún no hay donaciones registradas.</td>
                             </tr>
-                            <tr th:each="don : ${donacionesDestacadas}">
+                            <tr th:each="don, iter : ${donacionesDestacadas}"
+                                class="donacion-reciente-row"
+                                style="cursor: pointer;"
+                                title="Clic para marcar la entidad en el mapa"
+                                th:data-id="${don.id}"
+                                th:data-subcat="${don.subcategoria}"
+                                th:data-cantidad="${don.cantidad + ' ' + don.unidadMedida}"
+                                th:data-estado="${don.estado}"
+                                th:data-tiene-entidad="${don.entidadAsignada != null}"
+                                th:data-entidad="${don.entidadAsignada != null and don.entidadAsignada.razonSocial != null ? don.entidadAsignada.razonSocial : 'Depósito Central DonaTrack (En evaluación)'}"
+                                th:data-direccion="${don.entidadAsignada != null and don.entidadAsignada.direccion != null ? don.entidadAsignada.direccion : 'Av. Belgrano 1450, CABA'}"
+                                th:data-lat="${don.entidadAsignada != null and don.entidadAsignada.latitud != null ? don.entidadAsignada.latitud : ''}"
+                                th:data-lng="${don.entidadAsignada != null and don.entidadAsignada.longitud != null ? don.entidadAsignada.longitud : ''}"
+                                th:data-index="${iter.index}"
+                                onclick="enfocarEntidadDonacionReciente(this)">
                                 <td class="font-monospace small text-muted" th:text="'#' + ${don.id}">#1</td>
                                 <td class="fw-medium" th:text="${don.subcategoria}">Alimentos</td>
                                 <td th:text="${don.cantidad} + ' ' + ${don.unidadMedida}">10 kg</td>
                                 <td>
-                                    <span th:if="${don.entidadAsignada != null}" th:text="${don.entidadAsignada.razonSocial}">Comedor</span>
+                                    <span th:if="${don.entidadAsignada != null}" class="d-inline-flex align-items-center gap-1">
+                                        <i class="fa-solid fa-location-dot text-primary small"></i>
+                                        <span th:text="${don.entidadAsignada.razonSocial}">Comedor</span>
+                                    </span>
                                     <span th:if="${don.entidadAsignada == null}" class="text-muted small">En evaluación</span>
                                 </td>
                                 <td>
@@ -161,11 +181,15 @@
 
     <!-- Leaflet Script for Home Map -->
     <script th:inline="javascript">
+        var homeMap = null;
+        var marcadorSeleccionado = null;
+        var puntosMapaHome = [];
+
         document.addEventListener('DOMContentLoaded', function() {
-            var map = L.map('deliveredMap').setView([-34.6037, -58.3950], 12);
+            homeMap = L.map('deliveredMap').setView([-34.6037, -58.3950], 12);
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 attribution: '&copy; OpenStreetMap contributors'
-            }).addTo(map);
+            }).addTo(homeMap);
 
             var puntos = /*[[${donacionesPublicasMapa}]]*/ [];
             if (!puntos || puntos.length === 0) {
@@ -199,6 +223,7 @@
                     }
                 ];
             }
+            puntosMapaHome = puntos;
 
             puntos.forEach(function(p) {
                 var lat = p.latitud || p.lat || -34.6037;
@@ -219,9 +244,85 @@
                         </div>
                     </div>
                 `;
-                L.marker([lat, lng]).addTo(map).bindPopup(popupHtml);
+                L.marker([lat, lng]).addTo(homeMap).bindPopup(popupHtml);
             });
         });
+
+        function enfocarEntidadDonacionReciente(rowEl) {
+            if (!homeMap || !rowEl) return;
+
+            document.querySelectorAll('.donacion-reciente-row').forEach(function(tr) {
+                tr.classList.remove('table-active');
+            });
+            rowEl.classList.add('table-active');
+
+            var id = rowEl.getAttribute('data-id') || '';
+            var entidadNombre = rowEl.getAttribute('data-entidad') || 'Entidad Beneficiaria';
+            var direccion = rowEl.getAttribute('data-direccion') || 'CABA';
+            var cantidad = rowEl.getAttribute('data-cantidad') || '';
+            var subcat = rowEl.getAttribute('data-subcat') || '';
+            var tieneEntidad = rowEl.getAttribute('data-tiene-entidad') === 'true';
+            var latStr = rowEl.getAttribute('data-lat');
+            var lngStr = rowEl.getAttribute('data-lng');
+            var idx = parseInt(rowEl.getAttribute('data-index') || '0', 10);
+
+            var lat = parseFloat(latStr);
+            var lng = parseFloat(lngStr);
+
+            if (isNaN(lat) || isNaN(lng) || lat === 0 || lng === 0) {
+                if (!tieneEntidad) {
+                    lat = -34.5985;
+                    lng = -58.4201;
+                } else {
+                    var coincidencia = (puntosMapaHome || []).find(function(p) {
+                        var nom = (p.nombreEntidad || p.titulo || '').toLowerCase();
+                        return nom && nom === entidadNombre.toLowerCase();
+                    });
+                    if (coincidencia && (coincidencia.latitud || coincidencia.lat)) {
+                        lat = coincidencia.latitud || coincidencia.lat;
+                        lng = coincidencia.longitud || coincidencia.lng;
+                    } else {
+                        lat = -34.6037 - ((idx % 5) * 0.006);
+                        lng = -58.3816 - ((idx % 5) * 0.008);
+                    }
+                }
+            }
+
+            if (marcadorSeleccionado) {
+                homeMap.removeLayer(marcadorSeleccionado);
+            }
+
+            var iconoEntidad = L.divIcon({
+                className: 'custom-entidad-seleccionada',
+                html: "<div style='background-color:#0f766e;color:white;padding:6px;border-radius:50%;text-align:center;width:34px;height:34px;font-size:14px;border:2px solid #ffffff;box-shadow:0 2px 8px rgba(15,23,42,0.35);'><i class='fa-solid fa-building-Flag fa-building'></i></div>",
+                iconSize: [34, 34],
+                iconAnchor: [17, 17],
+                popupAnchor: [0, -17]
+            });
+
+            var popupHtml = `
+                <div style="min-width: 215px; max-width: 260px; font-family: 'Inter', sans-serif;">
+                    <div style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: #0f766e; font-weight: 700; margin-bottom: 2px;">
+                        ${tieneEntidad ? 'Entidad Destino' : 'Recepción Inicial'}
+                    </div>
+                    <div style="font-weight: 700; font-size: 0.925rem; margin-bottom: 3px; color: #0f172a;">${entidadNombre}</div>
+                    <div style="font-size: 0.75rem; color: #64748b; margin-bottom: 6px;">
+                        <i class="fa-solid fa-location-dot me-1"></i>${direccion}
+                    </div>
+                    <div style="font-size: 0.8rem; color: #334155; background: #f8fafc; padding: 6px 8px; border-radius: 6px; border: 1px solid #e2e8f0;">
+                        <strong>Donación #${id}:</strong> ${cantidad} de ${subcat}
+                    </div>
+                </div>
+            `;
+
+            marcadorSeleccionado = L.marker([lat, lng], { icon: iconoEntidad })
+                .addTo(homeMap)
+                .bindTooltip(entidadNombre, { permanent: true, direction: 'top', offset: [0, -18], className: 'fw-semibold small' })
+                .bindPopup(popupHtml);
+
+            homeMap.setView([lat, lng], 14, { animate: true });
+            marcadorSeleccionado.openPopup();
+        }
     </script>
 </div>
 </body>

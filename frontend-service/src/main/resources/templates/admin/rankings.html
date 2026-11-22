@@ -10,11 +10,27 @@
             <h1>Ranking Mensual de Donantes</h1>
             <p class="page-subtitle">Clasificación mensual calculada según donaciones entregadas y objetivos completados.</p>
         </div>
-        <div>
+        <div class="d-flex gap-2">
+            <form th:action="@{/admin/rankings/calcular}" method="post" class="d-inline">
+                <input type="hidden" name="anio" th:value="${anio}">
+                <input type="hidden" name="mes" th:value="${mes}">
+                <button type="submit" class="btn btn-dt-primary btn-sm">
+                    <i class="fa-solid fa-rotate me-1"></i>Calcular ranking ahora
+                </button>
+            </form>
             <a th:href="@{/admin}" class="btn btn-outline-secondary btn-sm">
                 <i class="fa-solid fa-arrow-left me-1"></i>Volver al panel
             </a>
         </div>
+    </div>
+
+    <div th:if="${mensajeExito}" class="alert alert-success alert-dismissible fade show mb-4" role="alert">
+        <i class="fa-solid fa-circle-check me-2"></i><span th:text="${mensajeExito}">Éxito</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${mensajeError}" class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
+        <i class="fa-solid fa-circle-exclamation me-2"></i><span th:text="${mensajeError}">Error</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
 
     <!-- Filtro de Período -->
@@ -70,38 +86,38 @@
                     </tr>
                     <tr th:each="r, iterStat : ${rankings}">
                         <td class="ps-4">
-                            <span th:if="${r.posicion == 1 or iterStat.count == 1}" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-bold">
+                            <span th:if="${r['posicion'] == 1 or iterStat.count == 1}" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-bold">
                                 1º
                             </span>
-                            <span th:if="${r.posicion == 2 or iterStat.count == 2}" class="badge bg-secondary-subtle text-secondary border border-secondary-subtle fw-bold">
+                            <span th:if="${r['posicion'] == 2 or iterStat.count == 2}" class="badge bg-secondary-subtle text-secondary border border-secondary-subtle fw-bold">
                                 2º
                             </span>
-                            <span th:if="${r.posicion == 3 or iterStat.count == 3}" class="badge bg-light text-dark border fw-bold">
+                            <span th:if="${r['posicion'] == 3 or iterStat.count == 3}" class="badge bg-light text-dark border fw-bold">
                                 3º
                             </span>
-                            <span th:if="${(r.posicion != null and r.posicion > 3) or (r.posicion == null and iterStat.count > 3)}" class="fw-semibold text-muted ps-2" th:text="${(r.posicion != null ? r.posicion : iterStat.count) + 'º'}">
+                            <span th:if="${(r['posicion'] != null and r['posicion'] > 3) or (r['posicion'] == null and iterStat.count > 3)}" class="fw-semibold text-muted ps-2" th:text="${(r['posicion'] != null ? r['posicion'] : iterStat.count) + 'º'}">
                                 4º
                             </span>
                         </td>
                         <td>
-                            <div class="fw-semibold text-dark" th:text="${r.nombreDonante != null ? r.nombreDonante : 'Donante #' + (r.idDonante != null ? r.idDonante : 'N/A')}">Juan Pérez</div>
-                            <small class="text-muted font-monospace" th:text="${'ID #' + (r.idDonante != null ? r.idDonante : 'N/A')}">ID #1</small>
+                            <div class="fw-semibold text-dark" th:text="${r['nombreDonante'] != null ? r['nombreDonante'] : 'Donante #' + (r['idDonante'] != null ? r['idDonante'] : 'N/A')}">Juan Pérez</div>
+                            <small class="text-muted font-monospace" th:text="${'ID #' + (r['idDonante'] != null ? r['idDonante'] : 'N/A')}">ID #1</small>
                         </td>
                         <td>
-                            <span class="fw-bold text-dark" th:text="${r.puntosMes != null ? r.puntosMes : (r.puntajeTotal != null ? r.puntajeTotal : 0)}">150</span>
+                            <span class="fw-bold text-dark" th:text="${r['puntosMes'] != null ? r['puntosMes'] : (r['puntajeTotal'] != null ? r['puntajeTotal'] : ((r['misionesCompletadasMes'] != null ? r['misionesCompletadasMes'] : 0) * 100))}">100</span>
                             <span class="text-muted small">pts</span>
                         </td>
                         <td>
-                            <span class="text-secondary" th:text="${(r.misionesCompletadasMes != null ? r.misionesCompletadasMes : 0) + ' completados'}">3 completados</span>
+                            <span class="text-secondary" th:text="${(r['misionesCompletadasMes'] != null ? r['misionesCompletadasMes'] : 0) + ' completados'}">3 completados</span>
                         </td>
                         <td class="pe-4">
-                            <span th:if="${r.posicion == 1 or iterStat.count == 1}" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                            <span th:if="${r['posicion'] == 1 or iterStat.count == 1}" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
                                 Campeón Solidario
                             </span>
-                            <span th:if="${(r.posicion == 2 or iterStat.count == 2) or (r.posicion == 3 or iterStat.count == 3)}" class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
+                            <span th:if="${(r['posicion'] == 2 or iterStat.count == 2) or (r['posicion'] == 3 or iterStat.count == 3)}" class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
                                 Guardián de la Comunidad
                             </span>
-                            <span th:if="${(r.posicion != null and r.posicion > 3) or (r.posicion == null and iterStat.count > 3)}" class="badge bg-light text-secondary border">
+                            <span th:if="${(r['posicion'] != null and r['posicion'] > 3) or (r['posicion'] == null and iterStat.count > 3)}" class="badge bg-light text-secondary border">
                                 Contribuyente Activo
                             </span>
                         </td>

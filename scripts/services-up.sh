@@ -7,6 +7,15 @@ set -e
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$DIR"
 
+# Cargar variables de entorno locales (.env) si existen (ej. cron jobs controlados)
+if [ -f "$DIR/.env" ]; then
+    echo "Cargando variables de entorno desde .env..."
+    set -a
+    # shellcheck disable=SC1091
+    source "$DIR/.env"
+    set +a
+fi
+
 mkdir -p logs
 PID_FILE="$DIR/.services.pid"
 
@@ -85,7 +94,7 @@ echo "$PID_FRONTEND frontend-service" >> "$PID_FILE"
 echo ""
 echo "Esperando que los 6 microservicios completen su arranque..."
 READY=0
-for i in {1..45}; do
+for i in {1..90}; do
     if curl -s http://localhost:8080/actuator/health > /dev/null 2>&1 && \
        curl -s http://localhost:8082/api/v1/donaciones/saludo > /dev/null 2>&1 && \
        curl -s http://localhost:8083/actuator/health > /dev/null 2>&1 && \

@@ -20,6 +20,8 @@ public class Camion {
     private double alturaM;
     private double capacidadPesoKg;
     private boolean activo = true;
+    private String choferNombre;
+    private String choferUsuario;
 
     private LocalDateTime fechaAlta = LocalDateTime.now();
     private LocalDateTime fechaBaja;
@@ -100,6 +102,12 @@ public class Camion {
 
     public boolean isActivo() { return activo; }
     public void setActivo(boolean activo) { this.activo = activo; }
+
+    public String getChoferNombre() { return choferNombre; }
+    public void setChoferNombre(String choferNombre) { this.choferNombre = choferNombre; }
+
+    public String getChoferUsuario() { return choferUsuario; }
+    public void setChoferUsuario(String choferUsuario) { this.choferUsuario = choferUsuario; }
 
     public LocalDateTime getFechaAlta() { return fechaAlta; }
     public void setFechaAlta(LocalDateTime fechaAlta) { this.fechaAlta = fechaAlta; }

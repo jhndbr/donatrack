@@ -29,11 +29,13 @@
                 <div class="small text-secondary mb-3">
                     <span class="text-muted">Contacto:</span> <span th:text="${ent.emailPrincipal != null ? ent.emailPrincipal : 'contacto@entidad.org'}">contacto@entidad.org</span>
                 </div>
-                <div class="mt-auto pt-3 border-top d-flex justify-content-between align-items-center">
+                <div class="mt-auto pt-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <span class="small text-muted">
                         <strong class="text-dark" th:text="${ent.donacionesRecibidasTrimestre != null ? ent.donacionesRecibidasTrimestre : 0}">0</strong> entregas este trimestre
                     </span>
-                    <span class="badge bg-light text-secondary border">Red activa</span>
+                    <a th:href="@{/donante/nueva-donacion(entidadId=${ent.id})}" class="btn btn-sm btn-dt-primary">
+                        Donar a esta entidad
+                    </a>
                 </div>
             </div>
         </div>

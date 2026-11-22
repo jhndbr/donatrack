@@ -227,7 +227,14 @@ public class HomeController {
 
     @GetMapping("/registro")
     public String registroForm(Model model, HttpSession session) {
-        model.addAttribute("userSession", session.getAttribute(AuthInterceptor.SESSION_USER_KEY));
+        UserSession current = (UserSession) session.getAttribute(AuthInterceptor.SESSION_USER_KEY);
+        if (current != null) {
+            if (current.isDonante()) return "redirect:/donante/nueva-donacion";
+            if (current.isAdmin()) return "redirect:/admin/donaciones/nueva";
+            if (current.isBeneficiaria()) return "redirect:/beneficiaria";
+            if (current.isChofer()) return "redirect:/chofer";
+        }
+        model.addAttribute("userSession", current);
         return "registro";
     }
 

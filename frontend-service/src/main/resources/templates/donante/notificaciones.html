@@ -80,7 +80,7 @@
                             </button>
                             <a th:if="${#strings.contains(n['asunto'] != null ? n['asunto'] : '', 'camión') or #strings.contains(n['asunto'] != null ? n['asunto'] : '', 'reparto')}"
                                href="/donante/tracking" class="btn btn-sm btn-outline-secondary">
-                                Ver en mapa
+                                Seguir estado
                             </a>
                             <a th:if="${#strings.contains(n['asunto'] != null ? n['asunto'] : '', 'entregada') or #strings.contains(n['asunto'] != null ? n['asunto'] : '', 'comprobante')}"
                                href="/comprobantes" class="btn btn-sm btn-outline-secondary">

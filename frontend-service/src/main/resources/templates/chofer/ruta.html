@@ -231,19 +231,19 @@
                                 <div th:if="${p['motivoFalla'] != null}" class="small text-danger mt-1" th:text="${p['motivoFalla']}"></div>
                             </td>
                             <td class="text-end">
-                                <div th:if="${p['completada'] != true and p['estadoParada'] != 'ENTREGADA' and p['estadoParada'] != 'FALLIDA'}" class="d-inline-flex gap-1 flex-wrap justify-content-end">
+                                <div th:if="${p['completada'] != true and p['estadoParada'] != 'ENTREGADA' and p['estadoParada'] != 'FALLIDA'}" class="d-inline-flex gap-1 flex-wrap justify-content-end align-items-center">
                                     <form th:if="${p['estadoParada'] != 'EN_PUERTA_SEDE'}"
                                           th:action="@{'/chofer/entregas/' + ${p['idDonacion']} + '/arribo'}" method="post" class="d-inline">
                                         <input type="hidden" name="rutaId" th:value="${rutaActiva['id']}">
                                         <input type="hidden" name="observaciones" value="Camión estacionado en puerta de la entidad beneficiaria">
-                                        <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                        <button type="submit" class="btn btn-sm btn-dt-primary">
                                             Notificar en puerta
                                         </button>
                                     </form>
 
-                                    <button type="button" class="btn btn-sm btn-dt-primary" data-bs-toggle="modal" th:data-bs-target="'#modalConfirmar-' + ${p['orden']}">
-                                        Registrar entrega
-                                    </button>
+                                    <span th:if="${p['estadoParada'] == 'EN_PUERTA_SEDE'}" class="small text-muted me-1">
+                                        Aguardando confirmación de entidad
+                                    </span>
 
                                     <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" th:data-bs-target="'#modalFallida-' + ${p['orden']}">
                                         Incidencia
@@ -258,63 +258,6 @@
                                 <span th:if="${p['estadoParada'] == 'FALLIDA'}" class="small text-muted">
                                     Incidencia reportada
                                 </span>
-
-                                <!-- Modal Confirmar Acta de Entrega -->
-                                <div class="modal fade text-start" th:id="'modalConfirmar-' + ${p['orden']}" tabindex="-1" aria-hidden="true">
-                                    <div class="modal-dialog modal-dialog-centered">
-                                        <div class="modal-content rounded-3 border">
-                                            <form th:action="@{'/chofer/entregas/' + ${p['idDonacion']} + '/confirmar'}" method="post" enctype="multipart/form-data">
-                                                <input type="hidden" name="rutaId" th:value="${rutaActiva['id']}">
-                                                <div class="modal-header border-bottom py-3">
-                                                    <h5 class="modal-title fw-semibold h6 mb-0">
-                                                        Acta de recepción en sede (DON-<span th:text="${p['idDonacion']}">1</span>)
-                                                    </h5>
-                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-                                                </div>
-                                                <div class="modal-body p-4">
-                                                    <div class="p-3 bg-light border rounded-2 small mb-3">
-                                                        <strong>Destino:</strong> <span th:text="${p['nombreEntidad']}">Comedor</span><br>
-                                                        <strong>Dirección:</strong> <span th:text="${p['direccion']}">Dirección</span>
-                                                    </div>
-
-                                                    <div class="row g-2 mb-3">
-                                                        <div class="col-7">
-                                                            <label class="form-label">Nombre y apellido del receptor</label>
-                                                            <input type="text" name="receptorNombre" class="form-control form-control-sm" placeholder="María Gómez" required>
-                                                        </div>
-                                                        <div class="col-5">
-                                                            <label class="form-label">DNI / Documento</label>
-                                                            <input type="text" name="receptorDni" class="form-control form-control-sm" placeholder="30111222" required>
-                                                        </div>
-                                                    </div>
-
-                                                    <div class="mb-3">
-                                                        <label class="form-label">Fotografía del remito o entrega</label>
-                                                        <input type="file" name="fotoFile" class="form-control form-control-sm" accept="image/*">
-                                                    </div>
-
-                                                    <div class="mb-3">
-                                                        <label class="form-label">O enlace de imagen externa</label>
-                                                        <input type="url" name="fotoUrl" class="form-control form-control-sm"
-                                                               placeholder="https://...">
-                                                    </div>
-
-                                                    <div class="mb-2">
-                                                        <label class="form-label">Observaciones</label>
-                                                        <input type="text" name="observaciones" class="form-control form-control-sm"
-                                                               value="Mercadería verificada y recibida en conformidad en puerta de sede.">
-                                                    </div>
-                                                </div>
-                                                <div class="modal-footer bg-light border-top py-2">
-                                                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
-                                                    <button type="submit" class="btn btn-dt-primary btn-sm">
-                                                        Confirmar entrega
-                                                    </button>
-                                                </div>
-                                            </form>
-                                        </div>
-                                    </div>
-                                </div>
 
                                 <!-- Modal Fallida / Incidencia -->
                                 <div class="modal fade text-start" th:id="'modalFallida-' + ${p['orden']}" tabindex="-1" aria-hidden="true">
@@ -391,14 +334,8 @@
                                 <div th:if="${ent['estado'] != 'ENTREGADA' and ent['estado'] != 'NO_RECIBIDA'}" class="d-inline-flex gap-1">
                                     <form th:action="@{'/chofer/entregas/' + ${ent['idDonacion'] != null ? ent['idDonacion'] : ent['id']} + '/arribo'}" method="post" class="d-inline">
                                         <input type="hidden" name="rutaId" th:value="${rutaActiva['id']}">
-                                        <button type="submit" class="btn btn-sm btn-outline-secondary">
-                                            En puerta
-                                        </button>
-                                    </form>
-                                    <form th:action="@{'/chofer/entregas/' + ${ent['idDonacion'] != null ? ent['idDonacion'] : ent['id']} + '/confirmar'}" method="post" class="d-inline">
-                                        <input type="hidden" name="rutaId" th:value="${rutaActiva['id']}">
                                         <button type="submit" class="btn btn-sm btn-dt-primary">
-                                            Confirmar
+                                            Notificar en puerta
                                         </button>
                                     </form>
                                     <form th:action="@{'/chofer/entregas/' + ${ent['idDonacion'] != null ? ent['idDonacion'] : ent['id']} + '/fallida'}" method="post" class="d-inline">

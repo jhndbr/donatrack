@@ -7,28 +7,66 @@
 <div th:fragment="content">
     <div class="page-header">
         <div>
-            <h1>Seguimiento de unidades</h1>
-            <p>Ubicación de los vehículos logísticos en ruta hacia <strong class="text-dark" th:text="${entidadActual != null and entidadActual['razonSocial'] != null ? entidadActual['razonSocial'] : 'tu sede'}">tu sede</strong>.</p>
+            <h1>Seguimiento de unidades y envíos</h1>
+            <p>Ubicación en mapa de los vehículos logísticos y envíos asignados hacia <strong class="text-dark" th:text="${entidadActual != null and entidadActual['razonSocial'] != null ? entidadActual['razonSocial'] : 'tu sede'}">tu sede</strong>.</p>
         </div>
-        <a href="/beneficiaria" class="btn btn-outline-secondary btn-sm">Volver</a>
+        <a th:href="@{/beneficiaria(entidadId=${entidadId})}" class="btn btn-outline-secondary btn-sm">Volver al panel</a>
+    </div>
+
+    <!-- Selector de sede (visible para ADMIN) -->
+    <div class="card mb-4" th:if="${session.userSession != null and session.userSession.admin and !#lists.isEmpty(entidades)}">
+        <div class="card-body py-2 px-3">
+            <form method="get" action="/beneficiaria/tracking" class="row g-2 align-items-center">
+                <div class="col-auto">
+                    <label class="small text-muted fw-medium">Sede beneficiaria:</label>
+                </div>
+                <div class="col-md-5">
+                    <select name="entidadId" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option th:each="e : ${entidades}"
+                                th:value="${e.id}"
+                                th:text="${e.razonSocial + ' (' + e.direccion + ')'}"
+                                th:selected="${e.id == entidadId}">Comedor</option>
+                    </select>
+                </div>
+            </form>
+        </div>
     </div>
 
     <div class="row g-4 mb-4">
         <div class="col-lg-4" th:if="${!#lists.isEmpty(misDonaciones)}">
             <div class="card h-100">
-                <div class="card-header">
-                    <h2 class="h6 fw-semibold mb-0">Envíos asignados</h2>
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h2 class="h6 fw-semibold mb-0">Envíos asignados a la sede</h2>
+                    <span class="badge bg-light text-dark border font-monospace" th:text="${#lists.size(misDonaciones)}">0</span>
                 </div>
-                <div class="list-group list-group-flush" style="max-height: 420px; overflow-y: auto;">
-                    <div th:each="d : ${misDonaciones}" class="list-group-item p-3">
+                <div class="list-group list-group-flush" style="max-height: 440px; overflow-y: auto;">
+                    <div th:each="d : ${misDonaciones}"
+                         class="list-group-item list-group-item-action p-3 envio-beneficiaria-row"
+                         style="cursor: pointer;"
+                         th:classappend="${donacionIdSeleccionada != null and donacionIdSeleccionada == d.id} ? 'bg-light border-start border-3 border-success' : ''"
+                         th:attr="data-id=${d.id},
+                                  data-subcat=${d.subcategoria},
+                                  data-estado=${d.estado},
+                                  data-parada=${estadoParadaPorDonacion != null ? estadoParadaPorDonacion[d.id] : ''}"
+                         onclick="enfocarEnvioEnMapa(this)">
                         <div class="d-flex justify-content-between align-items-center mb-1">
                             <span class="font-monospace small fw-semibold text-dark"
                                   th:text="${d.id != null ? 'DON-' + #numbers.formatInteger(d.id, 4) : 'DON-0000'}">DON-0001</span>
-                            <span th:class="'badge-status status-' + ${d.estado}"
-                                  th:text="${d.estado == 'EN_TRASLADO' ? 'En traslado' : (d.estado == 'ENTREGADA' ? 'Entregada' : d.estado)}">En traslado</span>
+                            <div>
+                                <span th:if="${estadoParadaPorDonacion != null and estadoParadaPorDonacion[d.id] == 'EN_PUERTA_SEDE' and d.estado != 'ENTREGADA'}"
+                                      class="badge-status status-ASIGNACION_REALIZADA me-1">
+                                    En puerta
+                                </span>
+                                <span th:class="'badge-status status-' + ${d.estado}"
+                                      th:text="${d.estado == 'EN_DEPOSITO' ? 'En depósito' :
+                                                (d.estado == 'ASIGNACION_REALIZADA' ? 'Asignada' :
+                                                (d.estado == 'LISTA_PARA_ENTREGAR' ? 'Lista para envío' :
+                                                (d.estado == 'EN_TRASLADO' ? 'En traslado' :
+                                                (d.estado == 'ENTREGADA' ? 'Entregada' : d.estado))))}">En traslado</span>
+                            </div>
                         </div>
-                        <div class="fw-medium small text-dark" th:text="${d.subcategoria + ' (' + d.cantidad + ' ' + d.unidadMedida + ')'}">Alimentos</div>
-                        <div class="small text-muted mt-1" th:if="${d.descripcion != null}" th:text="${d.descripcion}">Detalle</div>
+                        <div class="fw-medium small text-dark" th:text="${d['subcategoria'] + ' (' + d['cantidad'] + ' ' + d['unidadMedida'] + ')'}">Alimentos</div>
+                        <div class="small text-muted mt-1" th:if="${d['descripcion'] != null}" th:text="${d['descripcion']}">Detalle</div>
                     </div>
                 </div>
             </div>
@@ -36,6 +74,14 @@
 
         <div th:class="${!#lists.isEmpty(misDonaciones) ? 'col-lg-8' : 'col-12'}">
             <div class="card overflow-hidden h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h2 class="h6 fw-semibold mb-0">Mapa de seguimiento de vehículos</h2>
+                    <div class="d-flex align-items-center gap-3 small text-muted">
+                        <span><i class="fa-solid fa-warehouse me-1 text-secondary"></i>Depósito Central</span>
+                        <span><i class="fa-solid fa-truck me-1" style="color: #0f766e;"></i>Camión en ruta</span>
+                        <span><i class="fa-solid fa-location-dot me-1 text-primary"></i>Tu sede</span>
+                    </div>
+                </div>
                 <div class="card-body p-0">
                     <div id="beneficiariaMap" class="map-container" style="height: 440px; border-radius: 0;"></div>
                 </div>
@@ -44,30 +90,49 @@
     </div>
 
     <div class="card overflow-hidden">
-        <div class="card-header">
-            <h2 class="h6 fw-semibold mb-0">Unidades activas</h2>
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h2 class="h6 fw-semibold mb-0">Unidades de transporte</h2>
+            <span class="small text-muted">Hacé clic en una unidad para centrarla en el mapa</span>
         </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
                 <thead>
                     <tr>
                         <th>Dominio</th>
-                        <th>Coordenadas</th>
+                        <th>Posición / Capacidad</th>
+                        <th>Carga máxima</th>
                         <th>Velocidad</th>
                         <th>Último reporte</th>
+                        <th>Estado</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr th:if="${#lists.isEmpty(flotaEnVivo) and #lists.isEmpty(camiones)}">
-                        <td colspan="4" class="text-center text-muted py-4">No hay unidades con telemetría activa en este momento.</td>
+                        <td colspan="6" class="text-center text-muted py-4">No hay unidades con telemetría activa en este momento.</td>
                     </tr>
-                    <tr th:each="f : ${!#lists.isEmpty(flotaEnVivo) ? flotaEnVivo : camiones}">
-                        <td class="fw-semibold font-monospace" th:text="${f['patente'] != null ? f['patente'] : 'AE789XY'}">AE789XY</td>
-                        <td class="small font-monospace"
-                            th:text="${(f['latitud'] != null ? f['latitud'] : '-34.6037') + ', ' + (f['longitud'] != null ? f['longitud'] : '-58.3816')}">-34.6037, -58.3816</td>
-                        <td th:text="${(f['velocidadKmh'] != null ? f['velocidadKmh'] : (f['velocidadKmH'] != null ? f['velocidadKmH'] : (f['velocidad'] != null ? f['velocidad'] : '35'))) + ' km/h'}">35 km/h</td>
+                    <tr th:each="f, iter : ${!#lists.isEmpty(flotaEnVivo) ? flotaEnVivo : camiones}"
+                        style="cursor: pointer;"
+                        th:attr="data-patente=${f['patente'] != null ? f['patente'] : 'AE789XY'},
+                                 data-lat=${f['latitud'] != null ? f['latitud'] : (f['ubicacionActual'] != null and f['ubicacionActual']['latitud'] != null ? f['ubicacionActual']['latitud'] : '')},
+                                 data-lng=${f['longitud'] != null ? f['longitud'] : (f['ubicacionActual'] != null and f['ubicacionActual']['longitud'] != null ? f['ubicacionActual']['longitud'] : '')},
+                                 data-idx=${iter.index}"
+                        onclick="enfocarCamionPorFila(this)">
+                        <td class="fw-semibold font-monospace text-dark">
+                            <i class="fa-solid fa-truck me-1 text-muted"></i>
+                            <span th:text="${f['patente'] != null ? f['patente'] : 'AE789XY'}">AE789XY</span>
+                        </td>
+                        <td class="small text-muted font-monospace"
+                            th:text="${f['latitud'] != null ? (f['latitud'] + ', ' + f['longitud']) : (f['ubicacionActual'] != null and f['ubicacionActual']['latitud'] != null ? (f['ubicacionActual']['latitud'] + ', ' + f['ubicacionActual']['longitud']) : 'Capacidad: ' + (f['capacidadVolumenM3'] != null ? f['capacidadVolumenM3'] : '18') + ' m³')}">
+                            -34.6037, -58.3816
+                        </td>
+                        <td class="small" th:text="${(f['capacidadPesoKg'] != null ? f['capacidadPesoKg'] : '3500') + ' kg'}">3500 kg</td>
+                        <td class="small" th:text="${(f['velocidadKmh'] != null ? f['velocidadKmh'] : (f['velocidadKmH'] != null ? f['velocidadKmH'] : (f['velocidad'] != null ? f['velocidad'] : '35'))) + ' km/h'}">35 km/h</td>
                         <td class="small text-muted font-monospace"
                             th:text="${f['ultimaActualizacion'] != null ? f['ultimaActualizacion'] : (f['timestamp'] != null ? f['timestamp'] : 'Reciente')}">Reciente</td>
+                        <td>
+                            <span class="badge-status status-EN_TRASLADO"
+                                  th:text="${f['estado'] != null ? f['estado'] : 'OPERATIVO'}">EN RUTA</span>
+                        </td>
                     </tr>
                 </tbody>
             </table>
@@ -75,40 +140,159 @@
     </div>
 
     <script th:inline="javascript">
+        var beneficiariaMapInstance = null;
+        var sedeMarkerInstance = null;
+        var camionesMarkersByPatente = {};
+        var camionesMarkersList = [];
+        var sedeCoords = [-34.6037, -58.3816];
+        var depositoCoords = [-34.5985, -58.4201];
+
         document.addEventListener('DOMContentLoaded', function() {
             var entidadActual = /*[[${entidadActual}]]*/ {};
-            var sedeLat = (entidadActual && entidadActual.latitud) ? entidadActual.latitud : -34.6037;
-            var sedeLng = (entidadActual && entidadActual.longitud) ? entidadActual.longitud : -58.3816;
+            var sedeLat = (entidadActual && entidadActual.latitud) ? parseFloat(entidadActual.latitud) : -34.6037;
+            var sedeLng = (entidadActual && entidadActual.longitud) ? parseFloat(entidadActual.longitud) : -58.3816;
+            sedeCoords = [sedeLat, sedeLng];
             var sedeNombre = (entidadActual && entidadActual.razonSocial) ? entidadActual.razonSocial : "Sede Beneficiaria";
             var sedeDir = (entidadActual && entidadActual.direccion) ? entidadActual.direccion : "Punto de recepción";
 
-            var map = L.map('beneficiariaMap').setView([sedeLat, sedeLng], 13);
+            beneficiariaMapInstance = L.map('beneficiariaMap').setView(sedeCoords, 13);
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 attribution: '&copy; OpenStreetMap'
-            }).addTo(map);
+            }).addTo(beneficiariaMapInstance);
 
-            L.marker([sedeLat, sedeLng]).addTo(map)
-                .bindPopup("<b>" + sedeNombre + "</b><br>" + sedeDir).openPopup();
+            var bounds = [];
 
-            var camionIcon = L.divIcon({
+            // 1. Depósito Central
+            var warehouseIcon = L.divIcon({
                 className: 'custom-div-icon',
-                html: "<div style='background-color:#0f766e;color:white;padding:6px;border-radius:50%;text-align:center;width:30px;height:30px;font-size:12px;'><i class='fa-solid fa-truck'></i></div>",
+                html: "<div style='background-color:#475569;color:white;padding:5px;border-radius:6px;text-align:center;width:28px;height:28px;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,0.25);'><i class='fa-solid fa-warehouse'></i></div>",
+                iconSize: [28, 28],
+                iconAnchor: [14, 14]
+            });
+            L.marker(depositoCoords, { icon: warehouseIcon })
+                .addTo(beneficiariaMapInstance)
+                .bindPopup("<b>Depósito Central DonaTrack</b><br><span class='small text-muted'>Punto de consolidación y despacho</span>");
+            bounds.push(depositoCoords);
+
+            // 2. Sede de la Entidad Beneficiaria
+            var sedeIcon = L.divIcon({
+                className: 'custom-div-icon',
+                html: "<div style='background-color:#2563eb;color:white;padding:5px;border-radius:50%;text-align:center;width:30px;height:30px;font-size:14px;border:2px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.3);'><i class='fa-solid fa-house-chimney-medical'></i></div>",
                 iconSize: [30, 30],
                 iconAnchor: [15, 15]
             });
+            sedeMarkerInstance = L.marker(sedeCoords, { icon: sedeIcon })
+                .addTo(beneficiariaMapInstance)
+                .bindTooltip(sedeNombre, { permanent: true, direction: 'top', offset: [0, -14] })
+                .bindPopup("<b>" + sedeNombre + "</b><br><span class='small text-muted'>" + sedeDir + "</span>");
+            bounds.push(sedeCoords);
+
+            // Línea de ruta entre Depósito Central y la Sede Beneficiaria
+            L.polyline([depositoCoords, sedeCoords], {
+                color: '#0f766e',
+                weight: 3,
+                opacity: 0.55,
+                dashArray: '6, 8'
+            }).addTo(beneficiariaMapInstance);
+
+            // 3. Icono de camión
+            var camionIcon = L.divIcon({
+                className: 'custom-div-icon',
+                html: "<div style='background-color:#0f766e;color:white;padding:6px;border-radius:50%;text-align:center;width:32px;height:32px;font-size:13px;border:2px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.3);'><i class='fa-solid fa-truck'></i></div>",
+                iconSize: [32, 32],
+                iconAnchor: [16, 16]
+            });
 
             var flota = /*[[${flotaEnVivo}]]*/ [];
-            if (flota && flota.length > 0) {
-                flota.forEach(function(c) {
-                    var lat = c.latitud || (c.ubicacionActual && c.ubicacionActual.latitud) || -34.5990;
-                    var lng = c.longitud || (c.ubicacionActual && c.ubicacionActual.longitud) || -58.4100;
-                    var patente = c.patente || "Unidad";
-                    var vel = (c.velocidadKmh || c.velocidadKmH || c.velocidad) ? ((c.velocidadKmh || c.velocidadKmH || c.velocidad) + " km/h") : "En tránsito";
-                    L.marker([lat, lng], { icon: camionIcon }).addTo(map)
-                        .bindPopup("<b>Unidad " + patente + "</b><br>Velocidad: " + vel);
+            var camionesCatalogo = /*[[${camiones}]]*/ [];
+            var rutas = /*[[${rutas}]]*/ [];
+
+            var unidadesParaMapa = (flota && flota.length > 0) ? flota : camionesCatalogo;
+            if ((!unidadesParaMapa || unidadesParaMapa.length === 0) && rutas && rutas.length > 0) {
+                unidadesParaMapa = rutas.map(function(r, idx) {
+                    return {
+                        patente: r.patenteCamion || ('UNIDAD-' + (idx + 1)),
+                        estado: r.estado || 'EN_CURSO'
+                    };
                 });
             }
+
+            if (unidadesParaMapa && unidadesParaMapa.length > 0) {
+                unidadesParaMapa.forEach(function(c, idx) {
+                    var lat = c.latitud || (c.ubicacionActual && c.ubicacionActual.latitud);
+                    var lng = c.longitud || (c.ubicacionActual && c.ubicacionActual.longitud);
+                    if (!lat || !lng) {
+                        // Posición interpolada en ruta entre el Depósito y la Sede si el camión no reportó GPS puntual
+                        var factor = 0.55 + ((idx % 3) * 0.12);
+                        lat = depositoCoords[0] + (sedeCoords[0] - depositoCoords[0]) * factor;
+                        lng = depositoCoords[1] + (sedeCoords[1] - depositoCoords[1]) * factor;
+                    }
+                    lat = parseFloat(lat);
+                    lng = parseFloat(lng);
+
+                    var patente = c.patente || ("Unidad #" + (idx + 1));
+                    var vel = (c.velocidadKmh || c.velocidadKmH || c.velocidad)
+                        ? ((c.velocidadKmh || c.velocidadKmH || c.velocidad) + " km/h")
+                        : "35 km/h";
+
+                    var marker = L.marker([lat, lng], { icon: camionIcon })
+                        .addTo(beneficiariaMapInstance)
+                        .bindTooltip("🚚 " + patente, { direction: 'top', offset: [0, -12] })
+                        .bindPopup("<b>Unidad " + patente + "</b><br>Velocidad: " + vel + "<br><span class='small text-muted'>Destino: " + sedeNombre + "</span>");
+
+                    camionesMarkersByPatente[patente] = marker;
+                    camionesMarkersList.push(marker);
+                    bounds.push([lat, lng]);
+
+                    L.polyline([[lat, lng], sedeCoords], {
+                        color: '#2563eb',
+                        weight: 2,
+                        opacity: 0.5,
+                        dashArray: '4, 6'
+                    }).addTo(beneficiariaMapInstance);
+                });
+            }
+
+            if (bounds.length > 1) {
+                beneficiariaMapInstance.fitBounds(bounds, { padding: [45, 45], maxZoom: 14 });
+            }
         });
+
+        function enfocarCamionPorFila(rowEl) {
+            if (!beneficiariaMapInstance) return;
+            var patente = rowEl.getAttribute('data-patente');
+            var idx = parseInt(rowEl.getAttribute('data-idx') || '0', 10);
+            var marker = (patente && camionesMarkersByPatente[patente]) ? camionesMarkersByPatente[patente] : camionesMarkersList[idx];
+            if (marker) {
+                var latLng = marker.getLatLng();
+                beneficiariaMapInstance.setView(latLng, 15, { animate: true });
+                marker.openPopup();
+            }
+        }
+
+        function enfocarEnvioEnMapa(itemEl) {
+            if (!beneficiariaMapInstance) return;
+            document.querySelectorAll('.envio-beneficiaria-row').forEach(function(el) {
+                el.classList.remove('bg-light', 'border-start', 'border-3', 'border-success');
+            });
+            itemEl.classList.add('bg-light', 'border-start', 'border-3', 'border-success');
+
+            var estado = itemEl.getAttribute('data-estado') || '';
+            var parada = itemEl.getAttribute('data-parada') || '';
+
+            if (parada === 'EN_PUERTA_SEDE' || estado === 'ENTREGADA') {
+                beneficiariaMapInstance.setView(sedeCoords, 15, { animate: true });
+                if (sedeMarkerInstance) sedeMarkerInstance.openPopup();
+            } else if (estado === 'EN_DEPOSITO') {
+                beneficiariaMapInstance.setView(depositoCoords, 14, { animate: true });
+            } else if (camionesMarkersList.length > 0) {
+                var m = camionesMarkersList[0];
+                beneficiariaMapInstance.setView(m.getLatLng(), 14, { animate: true });
+                m.openPopup();
+            } else {
+                beneficiariaMapInstance.setView(sedeCoords, 14, { animate: true });
+            }
+        }
     </script>
 </div>
 </body>

@@ -18,5 +18,15 @@ public record CamionRequestDto(
         double alturaM,
 
         @Positive(message = "La capacidad de peso (kg) debe ser mayor a cero")
-        double capacidadPesoKg
-) {}
+        double capacidadPesoKg,
+
+        Boolean activo,
+
+        String choferNombre,
+
+        String choferUsuario
+) {
+    public CamionRequestDto(String patente, String marcaModelo, double capacidadVolumenM3, double alturaM, double capacidadPesoKg) {
+        this(patente, marcaModelo, capacidadVolumenM3, alturaM, capacidadPesoKg, null, null, null);
+    }
+}

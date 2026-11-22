@@ -228,4 +228,19 @@ public class IncentivosProgresoTest {
         assertEquals(0.0, prog2.getProgresoActual());
         assertFalse(prog2.isCompletada());
     }
+
+    @Test
+    void testObtenerAnaliticaDonanteSinPerfilPrevioNoInsertaEnBaseDeDatos() {
+        when(perfilRepository.findByIdDonante(999L)).thenReturn(Optional.empty());
+        when(progresoRepository.findByIdDonanteAndCompletadaTrue(999L)).thenReturn(List.of());
+        when(rankingRepository.findByAnioAndMesOrderByPosicionAsc(anyInt(), anyInt())).thenReturn(List.of());
+
+        java.util.Map<String, Object> analitica = incentivosService.obtenerAnaliticaDonante(999L);
+
+        assertEquals(999L, analitica.get("idDonante"));
+        assertEquals(0, analitica.get("organizacionesAyudadas"));
+        assertEquals("COLABORADOR", analitica.get("categoria"));
+        assertNotNull(analitica.get("evolucionMensual"));
+        verify(perfilRepository, never()).save(any());
+    }
 }

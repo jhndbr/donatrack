@@ -27,6 +27,8 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     private final Map<String, String> credencialesRegistradas = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, String> rolesRegistrados = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, String> nombresRegistrados = new java.util.concurrent.ConcurrentHashMap<>();
     private final java.nio.file.Path credencialesFilePath = java.nio.file.Paths.get("data", "credenciales-locales.properties");
 
     @Value("${donatrack.keycloak.url:http://localhost:8081}")
@@ -58,6 +60,13 @@ public class AuthService {
         putDefaultCredencial("contacto@comedor.los.chicos.felices.org", "comedor123");
         putDefaultCredencial("chofer@donatrack.org", "chofer123");
         putDefaultCredencial("chofer", "chofer123");
+        putDefaultCredencial("chofer.ae789xy@donatrack.org", "chofer123");
+        rolesRegistrados.put("chofer@donatrack.org", "ROLE_CHOFER");
+        rolesRegistrados.put("chofer", "ROLE_CHOFER");
+        rolesRegistrados.put("chofer.ae789xy@donatrack.org", "ROLE_CHOFER");
+        nombresRegistrados.put("chofer@donatrack.org", "Carlos Gómez (Chofer)");
+        nombresRegistrados.put("chofer", "Carlos Gómez (Chofer)");
+        nombresRegistrados.put("chofer.ae789xy@donatrack.org", "Martín Rodríguez (Chofer)");
         cargarCredencialesLocales();
     }
 
@@ -75,6 +84,19 @@ public class AuthService {
             credencialesRegistradas.put(key, hashed);
             guardarCredencialesLocales();
             log.info("Credencial registrada y persistida en AuthService para usuario: {}", key);
+        }
+    }
+
+    public void registrarChofer(String username, String password, String nombreCompleto) {
+        if (username != null && !username.isBlank() && password != null && !password.isBlank()) {
+            String key = username.trim().toLowerCase();
+            credencialesRegistradas.put(key, passwordEncoder.encode(password));
+            rolesRegistrados.put(key, "ROLE_CHOFER");
+            if (nombreCompleto != null && !nombreCompleto.isBlank()) {
+                nombresRegistrados.put(key, nombreCompleto.trim());
+            }
+            guardarCredencialesLocales();
+            log.info("Cuenta ROLE_CHOFER registrada y persistida para usuario: {} ({})", key, nombreCompleto);
         }
     }
 
@@ -99,7 +121,12 @@ public class AuthService {
                 for (String name : props.stringPropertyNames()) {
                     String val = props.getProperty(name);
                     String key = name.trim().toLowerCase();
-                    if (val != null) {
+                    if (val == null) continue;
+                    if (key.startsWith("role.")) {
+                        rolesRegistrados.put(key.substring(5), val.trim());
+                    } else if (key.startsWith("name.")) {
+                        nombresRegistrados.put(key.substring(5), val.trim());
+                    } else {
                         if (val.startsWith("$2a$") || val.startsWith("$2b$") || val.startsWith("$2y$")) {
                             credencialesRegistradas.put(key, val);
                         } else {
@@ -125,6 +152,8 @@ public class AuthService {
             }
             java.util.Properties props = new java.util.Properties();
             props.putAll(credencialesRegistradas);
+            rolesRegistrados.forEach((k, v) -> props.put("role." + k, v));
+            nombresRegistrados.forEach((k, v) -> props.put("name." + k, v));
             try (java.io.OutputStream out = java.nio.file.Files.newOutputStream(credencialesFilePath)) {
                 props.store(out, "Credenciales locales registradas en DonaTrack frontend-service");
             }
@@ -255,15 +284,18 @@ public class AuthService {
             }
         }
 
-        // 1.1 Verificación de Chofer
-        if ("chofer".equals(userClean) || "chofer@donatrack.org".equals(userClean)) {
+        // 1.1 Verificación de Chofer (cuentas demo y choferes creados desde Admin al registrar camiones)
+        if ("chofer".equals(userClean) || "chofer@donatrack.org".equals(userClean)
+                || "ROLE_CHOFER".equals(rolesRegistrados.get(userClean))) {
             String stored = credencialesRegistradas.get(userClean);
             if (verificarPassword(password, stored != null ? stored : credencialesRegistradas.get("chofer"))) {
-                UserSession choferSession = new UserSession("chofer", "Chofer Flota", "chofer@donatrack.org", "ROLE_CHOFER");
+                String nombreChofer = nombresRegistrados.getOrDefault(userClean, "Chofer Flota");
+                String emailChofer = userClean.contains("@") ? userClean : "chofer@donatrack.org";
+                UserSession choferSession = new UserSession(userClean, nombreChofer, emailChofer, "ROLE_CHOFER");
                 log.info("Autenticación exitosa como ROLE_CHOFER para usuario: {}", userClean);
                 return Optional.of(choferSession);
             } else {
-                log.warn("Intento de login fallido para chofer: contraseña incorrecta");
+                log.warn("Intento de login fallido para chofer {}: contraseña incorrecta", userClean);
                 return Optional.empty();
             }
         }

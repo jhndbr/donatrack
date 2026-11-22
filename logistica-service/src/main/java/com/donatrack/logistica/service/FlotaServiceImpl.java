@@ -54,14 +54,20 @@ public class FlotaServiceImpl implements FlotaService {
 
         Camion nuevo = new Camion(
                 dto.patente().toUpperCase().trim(),
-                dto.marcaModelo() != null ? dto.marcaModelo() : "Unidad Utilitaria",
+                dto.marcaModelo() != null && !dto.marcaModelo().isBlank() ? dto.marcaModelo() : "Unidad Utilitaria",
                 dto.capacidadVolumenM3(),
                 dto.alturaM(),
                 dto.capacidadPesoKg()
         );
+        if (dto.choferNombre() != null && !dto.choferNombre().isBlank()) {
+            nuevo.setChoferNombre(dto.choferNombre().trim());
+        }
+        if (dto.choferUsuario() != null && !dto.choferUsuario().isBlank()) {
+            nuevo.setChoferUsuario(dto.choferUsuario().trim().toLowerCase());
+        }
 
         Camion guardado = camionRepository.save(nuevo);
-        log.info("Camión registrado con éxito: patente={}, id={}", guardado.getPatente(), guardado.getId());
+        log.info("Camión registrado con éxito: patente={}, id={}, chofer={}", guardado.getPatente(), guardado.getId(), guardado.getChoferUsuario());
         return guardado;
     }
 
@@ -69,19 +75,38 @@ public class FlotaServiceImpl implements FlotaService {
     public Camion actualizarCamion(String id, CamionRequestDto dto) {
         Camion camion = obtenerPorId(id);
 
-        // Validar invariante CU-36 A3: Si tiene rutas PLANIFICADA o EN_CURSO, no modificar capacidades
-        boolean tieneRutasActivas = rutaRepository.existsByIdCamionAndEstadoIn(
-                id, List.of(Ruta.EstadoRuta.PLANIFICADA, Ruta.EstadoRuta.EN_CURSO));
+        boolean cambiaCapacidades = Double.compare(camion.getCapacidadVolumenM3(), dto.capacidadVolumenM3()) != 0
+                || Double.compare(camion.getAlturaM(), dto.alturaM()) != 0
+                || Double.compare(camion.getCapacidadPesoKg(), dto.capacidadPesoKg()) != 0;
+        boolean solicitaDesactivar = Boolean.FALSE.equals(dto.activo()) && camion.isActivo();
 
-        if (tieneRutasActivas) {
-            throw new ConflictException("No se pueden modificar las capacidades de un camión comprometido en rutas activas (PLANIFICADA o EN_CURSO)");
+        // Validar invariante CU-36 A3: Si tiene rutas PLANIFICADA o EN_CURSO, no modificar capacidades ni desactivar
+        if (cambiaCapacidades || solicitaDesactivar) {
+            boolean tieneRutasActivas = rutaRepository.existsByIdCamionAndEstadoIn(
+                    id, List.of(Ruta.EstadoRuta.PLANIFICADA, Ruta.EstadoRuta.EN_CURSO));
+            if (tieneRutasActivas) {
+                throw new ConflictException("No se pueden modificar las capacidades ni desactivar un camión comprometido en rutas activas (PLANIFICADA o EN_CURSO)");
+            }
         }
 
         camion.setCapacidadVolumenM3(dto.capacidadVolumenM3());
         camion.setAlturaM(dto.alturaM());
         camion.setCapacidadPesoKg(dto.capacidadPesoKg());
-        if (dto.marcaModelo() != null) {
+        if (dto.marcaModelo() != null && !dto.marcaModelo().isBlank()) {
             camion.setMarcaModelo(dto.marcaModelo());
+        }
+        if (dto.choferNombre() != null && !dto.choferNombre().isBlank()) {
+            camion.setChoferNombre(dto.choferNombre().trim());
+        }
+        if (dto.choferUsuario() != null && !dto.choferUsuario().isBlank()) {
+            camion.setChoferUsuario(dto.choferUsuario().trim().toLowerCase());
+        }
+        if (dto.activo() != null) {
+            if (dto.activo()) {
+                camion.reactivar();
+            } else {
+                camion.darDeBaja("Desactivado temporalmente desde panel de administración");
+            }
         }
 
         return camionRepository.save(camion);

@@ -213,59 +213,6 @@ public class ChoferWebController {
         return "redirect:" + redirectTarget;
     }
 
-    @PostMapping("/entregas/{id}/confirmar")
-    public String confirmarEntrega(@PathVariable("id") String id,
-                                   @RequestParam(value = "fotoUrl", required = false) String fotoUrl,
-                                   @RequestParam(value = "fotoFile", required = false) org.springframework.web.multipart.MultipartFile fotoFile,
-                                   @RequestParam(value = "receptorNombre", required = false) String receptorNombre,
-                                   @RequestParam(value = "receptorDni", required = false) String receptorDni,
-                                   @RequestParam(value = "observaciones", required = false) String observaciones,
-                                   @RequestParam(value = "rutaId", required = false) String rutaId,
-                                   RedirectAttributes redirectAttrs) {
-        String finalFoto = fotoUrl;
-        if (fotoFile != null && !fotoFile.isEmpty()) {
-            String subida = apiClient.subirImagenDonacion(fotoFile);
-            if (subida != null) {
-                finalFoto = subida;
-            }
-        }
-        if (finalFoto == null || finalFoto.isBlank()) {
-            finalFoto = "https://images.unsplash.com/photo-1593113598332-cd288d649433?auto=format&fit=crop&w=400&q=80";
-        } else {
-            finalFoto = finalFoto.trim();
-        }
-
-        boolean ok = false;
-        if (id != null && id.matches("\\d+")) {
-            Long idDonacion = Long.parseLong(id);
-            if ((receptorNombre != null && !receptorNombre.isBlank()) || (receptorDni != null && !receptorDni.isBlank())) {
-                ok = apiClient.confirmarEntregaPorDonacion(idDonacion, finalFoto, observaciones, receptorNombre, receptorDni);
-            }
-            if (!ok) {
-                ok = apiClient.confirmarEntregaPorDonacion(idDonacion, finalFoto, observaciones);
-            }
-            if (!ok) {
-                ok = apiClient.confirmarEntrega(id, List.of(finalFoto));
-            }
-            if (!ok) {
-                ok = apiClient.entregarDonacion(idDonacion, finalFoto);
-            }
-        } else if (id != null && !id.isBlank()) {
-            ok = apiClient.confirmarEntrega(id, List.of(finalFoto));
-        }
-
-        if (ok) {
-            redirectAttrs.addFlashAttribute("mensajeExito",
-                    "¡Acta de Entrega confirmada exitosamente" +
-                            (receptorNombre != null && !receptorNombre.isBlank() ? " (Receptor: " + receptorNombre + ")" : "") +
-                            "! Se sincronizó el estado ENTREGADA con la Entidad Beneficiaria y el Donante.");
-        } else {
-            redirectAttrs.addFlashAttribute("mensajeError", "Error al confirmar la entrega " + id + ".");
-        }
-        String redirectTarget = "/chofer" + ((rutaId != null && !rutaId.isBlank()) ? "?rutaId=" + rutaId : "");
-        return "redirect:" + redirectTarget;
-    }
-
     @PostMapping("/entregas/{id}/fallida")
     public String entregaFallida(@PathVariable("id") String id,
                                  @RequestParam(value = "etapaFalla", required = false) String etapaFalla,

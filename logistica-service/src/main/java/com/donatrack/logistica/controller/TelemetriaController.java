@@ -35,7 +35,10 @@ public class TelemetriaController {
         String patente = (String) body.get("patente");
         double latitud = ((Number) body.get("latitud")).doubleValue();
         double longitud = ((Number) body.get("longitud")).doubleValue();
-        double velocidad = body.containsKey("velocidad") ? ((Number) body.get("velocidad")).doubleValue() : 0.0;
+        Object velObj = body.containsKey("velocidad")
+                ? body.get("velocidad")
+                : (body.containsKey("velocidadKmH") ? body.get("velocidadKmH") : body.get("velocidadKmh"));
+        double velocidad = (velObj instanceof Number num) ? num.doubleValue() : 0.0;
         String direccion = (String) body.get("direccion");
 
         TelemetriaRequestDto dto = new TelemetriaRequestDto(

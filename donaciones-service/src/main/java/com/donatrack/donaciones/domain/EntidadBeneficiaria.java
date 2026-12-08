@@ -1,5 +1,6 @@
 package com.donatrack.donaciones.domain;
 
+import com.donatrack.common.enums.CanalNotificacion;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -15,6 +16,9 @@ public class EntidadBeneficiaria {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Version
+    private Long version;
+
     @Column(name = "razon_social", nullable = false)
     private String razonSocial;
 
@@ -26,6 +30,13 @@ public class EntidadBeneficiaria {
     private Double longitud;
 
     private String telefono;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "canal_notificacion_preferido", length = 20)
+    private CanalNotificacion canalNotificacionPreferido = CanalNotificacion.EMAIL;
+
+    @Column(name = "contacto_preferido")
+    private String contactoPreferido;
 
     // Campos de baja lógica (CU-25)
     @Column(nullable = false, columnDefinition = "boolean default true")
@@ -135,4 +146,22 @@ public class EntidadBeneficiaria {
 
     public int getDonacionesRecibidasTrimestre() { return donacionesRecibidasTrimestre; }
     public void setDonacionesRecibidasTrimestre(int donacionesRecibidasTrimestre) { this.donacionesRecibidasTrimestre = donacionesRecibidasTrimestre; }
+
+    public Long getVersion() { return version; }
+    public void setVersion(Long version) { this.version = version; }
+
+    public CanalNotificacion getCanalNotificacionPreferido() {
+        return canalNotificacionPreferido != null ? canalNotificacionPreferido : CanalNotificacion.EMAIL;
+    }
+    public void setCanalNotificacionPreferido(CanalNotificacion canalNotificacionPreferido) {
+        this.canalNotificacionPreferido = canalNotificacionPreferido != null ? canalNotificacionPreferido : CanalNotificacion.EMAIL;
+    }
+
+    public String getContactoPreferido() {
+        if (contactoPreferido != null && !contactoPreferido.isBlank()) {
+            return contactoPreferido;
+        }
+        return getCanalNotificacionPreferido() == CanalNotificacion.EMAIL ? getEmailPrincipal() : telefono;
+    }
+    public void setContactoPreferido(String contactoPreferido) { this.contactoPreferido = contactoPreferido; }
 }

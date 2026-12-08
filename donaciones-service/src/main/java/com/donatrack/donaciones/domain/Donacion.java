@@ -189,6 +189,9 @@ public class Donacion {
     }
 
     public void registrarEntregaFallida(String justificacion, String usuarioResponsable) {
+        if (this.estado == EstadoDonacion.ENTREGA_FALLIDA) {
+            return;
+        }
         if (justificacion == null || justificacion.trim().isEmpty()) {
             throw new IllegalArgumentException("La justificacion de entrega fallida es obligatoria segun las especificaciones");
         }

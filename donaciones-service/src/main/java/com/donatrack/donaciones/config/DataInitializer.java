@@ -114,7 +114,16 @@ public class DataInitializer implements CommandLineRunner {
         // 4. Si no hay donaciones, crear donación inicial en depósito para Juan
         if (donacionRepository.count() == 0 && juan != null) {
             try {
-                BienDonado bien = new BienDonado("Arroz fino 1kg", "Alimentos", "arroz", 30.0, "kg", false, null, null);
+                BienDonado bien = new BienDonado(
+                        "Arroz largo fino 1kg (pack x 30)",
+                        "Alimentos",
+                        "arroz",
+                        30.0,
+                        "kg",
+                        false,
+                        null,
+                        "https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=800&q=80"
+                );
                 donacionService.registrarCargaSegmentada(juan.getId(), List.of(bien));
                 log.info("Donación inicial creada en depósito para Juan Pérez.");
             } catch (Exception e) {

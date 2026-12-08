@@ -3,6 +3,7 @@ package com.donatrack.frontend.controller;
 import com.donatrack.frontend.security.AuthInterceptor;
 import com.donatrack.frontend.security.UserSession;
 import com.donatrack.frontend.service.ApiClientService;
+import com.donatrack.frontend.service.TrackingVisibilityService;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -12,7 +13,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
-import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.Collections;
@@ -25,9 +25,12 @@ import java.util.Map;
 public class DonanteWebController {
 
     private final ApiClientService apiClient;
+    private final TrackingVisibilityService trackingVisibilityService;
 
-    public DonanteWebController(ApiClientService apiClient) {
+    public DonanteWebController(ApiClientService apiClient,
+                                TrackingVisibilityService trackingVisibilityService) {
         this.apiClient = apiClient;
+        this.trackingVisibilityService = trackingVisibilityService;
     }
 
     private Long resolveDonanteId(HttpSession session, Long paramDonanteId) {
@@ -71,117 +74,33 @@ public class DonanteWebController {
             metricas.put("categoria", "COLABORADOR");
         }
 
+        Map<String, Object> donanteInfo = apiClient.obtenerDonante(resolvedId);
+        String canalPreferidoActual = "EMAIL";
+        if (donanteInfo != null && donanteInfo.get("medioContactoPredeterminado") instanceof Map<?, ?> medioMap && medioMap.get("tipo") != null) {
+            canalPreferidoActual = String.valueOf(medioMap.get("tipo"));
+        }
+
         model.addAttribute("donanteId", resolvedId);
         model.addAttribute("donaciones", donaciones);
         model.addAttribute("metricas", metricas);
         model.addAttribute("insignias", insignias);
+        model.addAttribute("canalPreferidoActual", canalPreferidoActual);
 
         return "donante/dashboard";
     }
 
     @GetMapping("/nueva-donacion")
-    public String nuevaDonacionForm(Model model,
-                                    @RequestParam(value = "subcategoria", required = false) String subcategoria,
-                                    @RequestParam(value = "entidadId", required = false) Long entidadId,
-                                    HttpSession session) {
-        Long resolvedId = resolveDonanteId(session, null);
-        List<Map<String, Object>> entidades = apiClient.listarEntidades();
-
-        model.addAttribute("donanteId", resolvedId);
-        model.addAttribute("entidades", entidades);
-        model.addAttribute("subcategoriaPreseleccionada", subcategoria != null ? subcategoria : "");
-        model.addAttribute("entidadIdPreseleccionada", entidadId);
-
-        return "donante/nueva_donacion";
+    public String nuevaDonacionForm(RedirectAttributes redirectAttrs) {
+        redirectAttrs.addFlashAttribute("mensajeInfo",
+                "Según el funcionamiento de DonaTrack, las donaciones se registran exclusivamente en el Depósito Central por una persona administradora al momento de recibir los bienes.");
+        return "redirect:/donante";
     }
 
     @PostMapping("/donar")
-    public String registrarDonacion(@RequestParam(value = "donanteId", required = false) Long donanteId,
-                                    @RequestParam(value = "entidadId", required = false) Long entidadId,
-                                    @RequestParam("categoria") String categoria,
-                                    @RequestParam("subcategoria") String subcategoria,
-                                    @RequestParam("cantidad") double cantidad,
-                                    @RequestParam("unidadMedida") String unidadMedida,
-                                    @RequestParam(value = "condicion", defaultValue = "NUEVO") String condicion,
-                                    @RequestParam(value = "fechaVencimiento", required = false) String fechaVencimiento,
-                                    @RequestParam(value = "descripcion", required = false) String descripcion,
-                                    @RequestParam(value = "fotoUrl", required = false) String fotoUrl,
-                                    @RequestParam(value = "fotoFile", required = false) MultipartFile fotoFile,
-                                    HttpSession session,
-                                    RedirectAttributes redirectAttrs) {
-        Long resolvedId = resolveDonanteId(session, donanteId);
-
-        String urlImagenFinal = fotoUrl;
-        if (fotoFile != null && !fotoFile.isEmpty()) {
-            String urlSubida = apiClient.subirImagenDonacion(fotoFile);
-            if (urlSubida != null) {
-                urlImagenFinal = urlSubida;
-            }
-        }
-
-        Map<String, Object> bien = new HashMap<>();
-        bien.put("subcategoria", subcategoria);
-        bien.put("categoria", categoria);
-        bien.put("cantidad", cantidad);
-        bien.put("unidadMedida", unidadMedida);
-        bien.put("condicion", condicion);
-        bien.put("esUsado", "USADO".equalsIgnoreCase(condicion));
-        bien.put("descripcion", (descripcion != null && !descripcion.isBlank()) ? descripcion : (subcategoria + " (" + cantidad + " " + unidadMedida + ")"));
-        if (fechaVencimiento != null && !fechaVencimiento.isBlank()) {
-            bien.put("fechaVencimiento", fechaVencimiento);
-        }
-        if (urlImagenFinal != null && !urlImagenFinal.isBlank()) {
-            bien.put("fotoUrl", urlImagenFinal);
-        }
-
-        boolean ok = false;
-        String detalleError = null;
-        ApiClientService.OperacionResult res = apiClient.crearDonacionSegmentadaConDetalle(resolvedId, List.of(bien), entidadId);
-        if (res != null) {
-            ok = res.exitoso();
-            detalleError = res.mensaje();
-        } else {
-            ok = (entidadId != null)
-                    ? apiClient.crearDonacionSegmentada(resolvedId, List.of(bien), entidadId)
-                    : apiClient.crearDonacionSegmentada(resolvedId, List.of(bien));
-        }
-
-        if (!ok && session != null) {
-            UserSession userSession = (UserSession) session.getAttribute(AuthInterceptor.SESSION_USER_KEY);
-            if (userSession != null && userSession.getEmail() != null) {
-                Map<String, Object> sincronizado = apiClient.buscarDonantePorEmail(userSession.getEmail());
-                if (sincronizado != null && sincronizado.get("id") instanceof Number num) {
-                    Long nuevoId = num.longValue();
-                    userSession.setDonanteId(nuevoId);
-                    resolvedId = nuevoId;
-                    ApiClientService.OperacionResult retry = apiClient.crearDonacionSegmentadaConDetalle(resolvedId, List.of(bien), entidadId);
-                    if (retry != null) {
-                        ok = retry.exitoso();
-                        detalleError = retry.mensaje();
-                    } else {
-                        ok = (entidadId != null)
-                                ? apiClient.crearDonacionSegmentada(resolvedId, List.of(bien), entidadId)
-                                : apiClient.crearDonacionSegmentada(resolvedId, List.of(bien));
-                    }
-                }
-            }
-        }
-
-        if (ok) {
-            if (entidadId != null) {
-                redirectAttrs.addFlashAttribute("mensajeExito",
-                        "¡Tu donación de " + cantidad + " " + unidadMedida + " de " + subcategoria +
-                                " fue registrada y asignada directamente a la entidad elegida!");
-            } else {
-                redirectAttrs.addFlashAttribute("mensajeExito",
-                        "¡Tu donación de " + cantidad + " " + unidadMedida + " de " + subcategoria +
-                                " fue ingresada con éxito al depósito! Iniciando segmentación y evaluación de matchmaking.");
-            }
-        } else {
-            redirectAttrs.addFlashAttribute("mensajeError", "No se pudo registrar la donación" + (detalleError != null ? ": " + detalleError : ". Intente nuevamente."));
-        }
-
-        return "redirect:/donante/donaciones";
+    public String registrarDonacion(RedirectAttributes redirectAttrs) {
+        redirectAttrs.addFlashAttribute("mensajeInfo",
+                "Las donaciones no se autogestionan desde el portal del donante. Acercá los bienes al Depósito Central indicando tu correo o DNI para que administración registre la carga a tu nombre.");
+        return "redirect:/donante";
     }
 
     @GetMapping("/donaciones")
@@ -284,9 +203,20 @@ public class DonanteWebController {
         Long resolvedId = resolveDonanteId(session, donanteId);
         List<Map<String, Object>> misDonaciones = apiClient.listarDonaciones(null, resolvedId);
 
+        java.util.Set<Long> misDonacionIds = misDonaciones.stream()
+                .filter(d -> d.get("id") instanceof Number)
+                .map(d -> ((Number) d.get("id")).longValue())
+                .collect(java.util.stream.Collectors.toSet());
+
+        // Visibilidad estricta: el donante solo ve los camiones con ruta EN_CURSO que transportan sus donaciones activas
+        List<Map<String, Object>> camionesEnTraslado = trackingVisibilityService.flotaVisibleParaDonante(resolvedId, misDonaciones);
+        Map<Long, String> patentePorDonacion = trackingVisibilityService.patentesEnCursoPorDonacion(misDonacionIds);
+
         model.addAttribute("donanteId", resolvedId);
         model.addAttribute("donacionIdSeleccionada", donacionId);
         model.addAttribute("misDonaciones", misDonaciones);
+        model.addAttribute("flotaEnVivo", camionesEnTraslado);
+        model.addAttribute("patentePorDonacion", patentePorDonacion);
 
         return "donante/tracking";
     }
@@ -374,14 +304,113 @@ public class DonanteWebController {
                 .filter(n -> !Boolean.TRUE.equals(n.get("leida")))
                 .count();
 
+        String canalPreferidoActual = "EMAIL";
+        String contactoPreferidoActual = emailDonante != null ? emailDonante : "";
+        if (donante != null && donante.get("medioContactoPredeterminado") instanceof Map<?, ?> medioMap) {
+            if (medioMap.get("tipo") != null) {
+                canalPreferidoActual = String.valueOf(medioMap.get("tipo"));
+            }
+            if (medioMap.get("valor") != null) {
+                contactoPreferidoActual = String.valueOf(medioMap.get("valor"));
+            }
+        }
+
         model.addAttribute("donanteId", resolvedId);
         model.addAttribute("emailDonante", emailDonante);
+        model.addAttribute("canalPreferidoActual", canalPreferidoActual);
+        model.addAttribute("contactoPreferidoActual", contactoPreferidoActual);
         model.addAttribute("notificaciones", listaFinal);
         model.addAttribute("notificacionesNoLeidasVista", noLeidasEnLista);
         if (noLeidasEnLista > 0) {
             model.addAttribute("notificacionesNoLeidasCount", noLeidasEnLista);
         }
         return "donante/notificaciones";
+    }
+
+    @PostMapping("/notificaciones/canal-preferido")
+    public String actualizarCanalPreferido(@RequestParam("canal") String canal,
+                                           @RequestParam(value = "contacto", required = false) String contacto,
+                                           @RequestParam(value = "donanteId", required = false) Long donanteId,
+                                           HttpSession session,
+                                           RedirectAttributes redirectAttrs) {
+        Long resolvedId = resolveDonanteId(session, donanteId);
+        String canalNorm = (canal != null && !canal.isBlank()) ? canal.trim().toUpperCase() : "EMAIL";
+        if (!List.of("EMAIL", "SMS", "WHATSAPP", "NINGUNO").contains(canalNorm)) {
+            redirectAttrs.addFlashAttribute("mensajeError", "Canal de notificación inválido. Elegí Email, SMS, WhatsApp o Solo en portal.");
+            return "redirect:/donante/notificaciones" + (donanteId != null ? "?donanteId=" + donanteId : "");
+        }
+        if (("SMS".equals(canalNorm) || "WHATSAPP".equals(canalNorm)) && (contacto == null || contacto.isBlank())) {
+            redirectAttrs.addFlashAttribute("mensajeError", "Para recibir notificaciones por " + canalNorm + " debés indicar un número de teléfono.");
+            return "redirect:/donante/notificaciones" + (donanteId != null ? "?donanteId=" + donanteId : "");
+        }
+        boolean ok = apiClient.actualizarContactoPreferidoDonante(resolvedId, canalNorm, "NINGUNO".equals(canalNorm) ? null : contacto);
+        if (ok) {
+            String etiqueta = "NINGUNO".equals(canalNorm)
+                    ? "Solo en el portal (sin envíos externos por email ni teléfono)"
+                    : canalNorm;
+            redirectAttrs.addFlashAttribute("mensajeExito", "Preferencia de notificaciones actualizada a: " + etiqueta + ".");
+        } else {
+            redirectAttrs.addFlashAttribute("mensajeError", "No se pudo actualizar tu preferencia de canal de notificaciones.");
+        }
+        return "redirect:/donante/notificaciones" + (donanteId != null ? "?donanteId=" + donanteId : "");
+    }
+
+    @PostMapping("/notificaciones/probar")
+    public String enviarNotificacionPruebaDonante(@RequestParam(value = "donanteId", required = false) Long donanteId,
+                                                  HttpSession session,
+                                                  RedirectAttributes redirectAttrs) {
+        Long resolvedId = resolveDonanteId(session, donanteId);
+        Map<String, Object> donante = apiClient.obtenerDonante(resolvedId);
+        String canal = "EMAIL";
+        String destinatario = null;
+        if (donante != null && donante.get("medioContactoPredeterminado") instanceof Map<?, ?> medioMap) {
+            if (medioMap.get("tipo") != null) canal = String.valueOf(medioMap.get("tipo"));
+            if (medioMap.get("valor") != null) destinatario = String.valueOf(medioMap.get("valor"));
+        }
+        if ((destinatario == null || destinatario.isBlank()) && donante != null && donante.get("emailPrincipal") != null) {
+            destinatario = String.valueOf(donante.get("emailPrincipal"));
+        }
+        if ((destinatario == null || destinatario.isBlank()) && session != null) {
+            UserSession us = (UserSession) session.getAttribute(AuthInterceptor.SESSION_USER_KEY);
+            if (us != null) destinatario = us.getEmail();
+        }
+        if ("NINGUNO".equalsIgnoreCase(canal)) {
+            redirectAttrs.addFlashAttribute("mensajeExito",
+                    "Tu cuenta está configurada en modo 'Solo en el portal'. Cambiá el canal a Email, SMS o WhatsApp si querés recibir envíos externos.");
+            return "redirect:/donante/notificaciones" + (donanteId != null ? "?donanteId=" + donanteId : "");
+        }
+        boolean ok = apiClient.enviarNotificacionPrueba(
+                canal,
+                destinatario,
+                "Prueba de notificaciones DonaTrack",
+                "¡Hola! Confirmamos que tus notificaciones de DonaTrack están activas por el canal " + canal + " (" + destinatario + ")."
+        );
+        if (ok) {
+            redirectAttrs.addFlashAttribute("mensajeExito",
+                    "Notificación de prueba enviada por " + canal + " a " + destinatario + ". Si usás Mailpit local, revisá http://localhost:8025.");
+        } else {
+            redirectAttrs.addFlashAttribute("mensajeError", "No se pudo enviar la notificación de prueba en este momento.");
+        }
+        return "redirect:/donante/notificaciones" + (donanteId != null ? "?donanteId=" + donanteId : "");
+    }
+
+    @PostMapping("/incentivos/insignias/{id}/publicar")
+    public String publicarInsigniaRedSocial(@PathVariable("id") Long id,
+                                            @RequestParam(value = "redSocial", defaultValue = "N8N") String redSocial,
+                                            @RequestParam(value = "donanteId", required = false) Long donanteId,
+                                            RedirectAttributes redirectAttrs) {
+        Map<String, Object> res = apiClient.publicarInsigniaEnRedSocial(id, redSocial);
+        if (res != null && !res.isEmpty()) {
+            boolean n8nOk = Boolean.TRUE.equals(res.get("webhookN8nEnviado"));
+            String estadoN8n = n8nOk
+                    ? " (Webhook n8n ejecutado y registrado en http://localhost:5678)."
+                    : " (n8n no respondió en este momento; podés verificar que el perfil observability esté activo).";
+            redirectAttrs.addFlashAttribute("mensajeExito",
+                    "Insignia difundida (" + redSocial + "): " + res.getOrDefault("mensajeDifusion", "¡Publicada!") + estadoN8n);
+        } else {
+            redirectAttrs.addFlashAttribute("mensajeError", "No se pudo publicar la insignia en " + redSocial + ".");
+        }
+        return "redirect:/donante/incentivos" + (donanteId != null ? "?donanteId=" + donanteId : "");
     }
 
     @PostMapping("/notificaciones/{id}/leer")
@@ -398,12 +427,17 @@ public class DonanteWebController {
                                                   @RequestParam(value = "donanteId", required = false) Long donanteId,
                                                   HttpSession session,
                                                   RedirectAttributes redirectAttrs) {
-        String email = destinatario;
-        if ((email == null || email.isBlank()) && session != null) {
-            UserSession userSession = (UserSession) session.getAttribute(AuthInterceptor.SESSION_USER_KEY);
-            if (userSession != null) email = userSession.getEmail();
+        String email = null;
+        UserSession userSession = session != null ? (UserSession) session.getAttribute(AuthInterceptor.SESSION_USER_KEY) : null;
+        if (userSession != null && !userSession.isAdmin()) {
+            // Prevención de IDOR: un donante solo puede marcar sus propias notificaciones
+            email = userSession.getEmail();
+        } else {
+            email = (destinatario != null && !destinatario.isBlank()) ? destinatario : (userSession != null ? userSession.getEmail() : null);
         }
-        apiClient.marcarTodasNotificacionesLeidas(email);
+        if (email != null && !email.isBlank()) {
+            apiClient.marcarTodasNotificacionesLeidas(email);
+        }
         redirectAttrs.addFlashAttribute("mensajeExito", "Todas tus notificaciones han sido marcadas como leídas.");
         return "redirect:/donante/notificaciones" + (donanteId != null ? "?donanteId=" + donanteId : "");
     }

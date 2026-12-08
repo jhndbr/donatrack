@@ -86,6 +86,50 @@ public class EntidadBeneficiariaService {
     }
 
     /**
+     * Modificación de datos de una entidad beneficiaria (CU-23).
+     */
+    @Transactional
+    public EntidadBeneficiaria modificarEntidad(Long id, String razonSocial, String direccion, String telefono, List<String> emailsRepresentantes) {
+        EntidadBeneficiaria entidad = entidadRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Entidad beneficiaria no encontrada: " + id));
+        if (razonSocial != null && !razonSocial.isBlank()) {
+            entidad.setRazonSocial(razonSocial.trim());
+        }
+        if (direccion != null && !direccion.isBlank() && !direccion.trim().equalsIgnoreCase(entidad.getDireccion())) {
+            com.donatrack.donaciones.dto.DireccionNormalizadaDto norm = normalizacionService.normalizar(direccion.trim());
+            entidad.setDireccion(norm.nomenclatura());
+            entidad.setLatitud(norm.latitud());
+            entidad.setLongitud(norm.longitud());
+        }
+        if (telefono != null && !telefono.isBlank()) {
+            entidad.setTelefono(telefono.trim());
+        }
+        if (emailsRepresentantes != null && !emailsRepresentantes.isEmpty()) {
+            entidad.setEmailsRepresentantes(emailsRepresentantes);
+        }
+        return entidadRepository.save(entidad);
+    }
+
+    /**
+     * Actualiza el canal preferido de notificaciones de una entidad beneficiaria (EMAIL, SMS, WHATSAPP).
+     */
+    @Transactional
+    public EntidadBeneficiaria actualizarContactoPreferido(Long id, com.donatrack.common.enums.CanalNotificacion canal, String valor) {
+        EntidadBeneficiaria entidad = entidadRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Entidad beneficiaria no encontrada: " + id));
+        com.donatrack.common.enums.CanalNotificacion canalEfectivo =
+                canal != null ? canal : com.donatrack.common.enums.CanalNotificacion.EMAIL;
+        entidad.setCanalNotificacionPreferido(canalEfectivo);
+        if (valor != null && !valor.isBlank()) {
+            entidad.setContactoPreferido(valor.trim());
+            if (canalEfectivo != com.donatrack.common.enums.CanalNotificacion.EMAIL) {
+                entidad.setTelefono(valor.trim());
+            }
+        }
+        return entidadRepository.save(entidad);
+    }
+
+    /**
      * Registro de una necesidad material vinculada a una entidad (CU-26).
      * Valida unidad mínima (subcategoría), cantidad positiva y período obligatorio en recurrentes.
      */

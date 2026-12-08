@@ -119,16 +119,20 @@ public class ImageProxyController {
     }
 
     private byte[] buscarEnDisco(String nombreArchivo) {
-        if (nombreArchivo == null || nombreArchivo.contains("..")) {
+        if (nombreArchivo == null || nombreArchivo.contains("..") || nombreArchivo.contains("/") || nombreArchivo.contains("\\")) {
             return null;
         }
-        Path[] rutasPosibles = new Path[]{
-                Paths.get("uploads/donaciones", nombreArchivo),
-                Paths.get("uploads", nombreArchivo),
-                Paths.get("../uploads/donaciones", nombreArchivo),
-                Paths.get("../uploads", nombreArchivo)
+        Path[] bases = new Path[]{
+                Paths.get("uploads/donaciones").toAbsolutePath().normalize(),
+                Paths.get("uploads").toAbsolutePath().normalize(),
+                Paths.get("../uploads/donaciones").toAbsolutePath().normalize(),
+                Paths.get("../uploads").toAbsolutePath().normalize()
         };
-        for (Path ruta : rutasPosibles) {
+        for (Path base : bases) {
+            Path ruta = base.resolve(nombreArchivo).normalize();
+            if (!ruta.startsWith(base)) {
+                continue;
+            }
             if (Files.exists(ruta) && Files.isReadable(ruta) && !Files.isDirectory(ruta)) {
                 try {
                     return Files.readAllBytes(ruta);

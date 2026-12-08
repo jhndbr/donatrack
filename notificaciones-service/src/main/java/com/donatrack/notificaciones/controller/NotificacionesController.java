@@ -90,17 +90,16 @@ public class NotificacionesController {
     }
 
     /**
-     * Marca todas las notificaciones de un destinatario (o todas las del sistema si no se envía destinatario) como leídas.
+     * Marca todas las notificaciones de un destinatario específico como leídas.
+     * Exige destinatario para evitar marcar masivamente toda la base de datos por error o abuso.
      */
     @PostMapping("/leer-todas")
     public ResponseEntity<Map<String, Object>> marcarTodasComoLeidas(
             @RequestParam(value = "destinatario", required = false) String destinatario) {
-        List<AuditoriaNotificacion> pendientes;
-        if (destinatario != null && !destinatario.isBlank()) {
-            pendientes = auditoriaRepo.findByDestinatarioIgnoreCaseAndLeidaFalse(destinatario.trim());
-        } else {
-            pendientes = auditoriaRepo.findByLeidaFalse();
+        if (destinatario == null || destinatario.isBlank()) {
+            throw new IllegalArgumentException("El parámetro 'destinatario' es obligatorio para marcar notificaciones como leídas.");
         }
+        List<AuditoriaNotificacion> pendientes = auditoriaRepo.findByDestinatarioIgnoreCaseAndLeidaFalse(destinatario.trim());
         if (pendientes != null && !pendientes.isEmpty()) {
             for (AuditoriaNotificacion n : pendientes) {
                 n.marcarComoLeida();
@@ -109,7 +108,7 @@ public class NotificacionesController {
         }
         Map<String, Object> resp = new LinkedHashMap<>();
         resp.put("marcadas", pendientes != null ? pendientes.size() : 0);
-        resp.put("destinatario", destinatario != null ? destinatario : "ALL");
+        resp.put("destinatario", destinatario.trim());
         return ResponseEntity.ok(resp);
     }
 
@@ -171,12 +170,18 @@ public class NotificacionesController {
         }
 
         if (canal == null) canal = CanalNotificacion.EMAIL;
-        if (destinatario == null) destinatario = "";
+        if (destinatario == null || destinatario.isBlank()) {
+            throw new IllegalArgumentException("El destinatario es obligatorio.");
+        }
         if (asunto == null) asunto = "Notificación de Prueba DonaTrack";
         if (mensaje == null) mensaje = "Mensaje de prueba";
 
+        // Sanitizar HTML básico para prevenir XSS almacenado al renderizarse en paneles web
+        String asuntoSeguro = org.springframework.web.util.HtmlUtils.htmlEscape(asunto);
+        String mensajeSeguro = org.springframework.web.util.HtmlUtils.htmlEscape(mensaje);
+
         String claveManual = "test-manual-" + System.currentTimeMillis();
-        boolean exito = notificacionesService.despacharConAuditoria(claveManual, "TEST_MANUAL", canal, destinatario, asunto, mensaje);
+        boolean exito = notificacionesService.despacharConAuditoria(claveManual, "TEST_MANUAL", canal, destinatario.trim(), asuntoSeguro, mensajeSeguro);
 
         Map<String, Object> resp = new LinkedHashMap<>();
         resp.put("exito", exito);

@@ -1,10 +1,13 @@
 package com.donatrack.common.events;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.List;
 
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class RutaIniciadaEvent implements Serializable {
+    private static final long serialVersionUID = 1L;
     private String idRuta;
     private String patenteCamion;
     private List<Long> idsDonaciones;

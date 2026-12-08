@@ -1255,4 +1255,56 @@ public class ApiClientService {
             return Collections.emptyMap();
         }
     }
+
+    public boolean actualizarContactoPreferidoDonante(Long donanteId, String canal, String valor) {
+        try {
+            HttpHeaders headers = buildAuthHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            Map<String, String> body = new java.util.HashMap<>();
+            body.put("canal", canal != null ? canal.trim().toUpperCase() : "EMAIL");
+            if (valor != null && !valor.isBlank()) {
+                body.put("valor", valor.trim());
+            }
+            HttpEntity<Map<String, String>> entity = new HttpEntity<>(body, headers);
+            restTemplate.exchange(gatewayUrl + "/api/v1/donantes/" + donanteId + "/contacto-preferido", HttpMethod.PUT, entity, Map.class);
+            return true;
+        } catch (Exception e) {
+            log.error("Error actualizando canal preferido de donante {}: {}", donanteId, e.getMessage());
+            return false;
+        }
+    }
+
+    public boolean actualizarContactoPreferidoEntidad(Long entidadId, String canal, String valor) {
+        try {
+            HttpHeaders headers = buildAuthHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            Map<String, String> body = new java.util.HashMap<>();
+            body.put("canal", canal != null ? canal.trim().toUpperCase() : "EMAIL");
+            if (valor != null && !valor.isBlank()) {
+                body.put("valor", valor.trim());
+            }
+            HttpEntity<Map<String, String>> entity = new HttpEntity<>(body, headers);
+            restTemplate.exchange(gatewayUrl + "/api/v1/entidades/" + entidadId + "/contacto-preferido", HttpMethod.PUT, entity, Map.class);
+            return true;
+        } catch (Exception e) {
+            log.error("Error actualizando canal preferido de entidad {}: {}", entidadId, e.getMessage());
+            return false;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> publicarInsigniaEnRedSocial(Long insigniaId, String redSocial) {
+        try {
+            HttpHeaders headers = buildAuthHeaders();
+            HttpEntity<Void> entity = new HttpEntity<>(headers);
+            String red = (redSocial != null && !redSocial.isBlank()) ? redSocial.trim().toUpperCase() : "TWITTER";
+            Map<String, Object> res = restTemplate.postForObject(
+                    gatewayUrl + "/api/v1/incentivos/insignias/" + insigniaId + "/publicar-red-social?redSocial=" + red,
+                    entity, Map.class);
+            return res != null ? res : Collections.emptyMap();
+        } catch (Exception e) {
+            log.error("Error publicando insignia {} en red social: {}", insigniaId, e.getMessage());
+            return Collections.emptyMap();
+        }
+    }
 }

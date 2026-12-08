@@ -5,32 +5,39 @@
 </head>
 <body>
 <div th:fragment="content">
+    <nav class="breadcrumb-nav" aria-label="Ruta de navegación">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="/admin">Administración</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Rankings</li>
+        </ol>
+    </nav>
+
     <div class="page-header">
         <div>
             <h1>Ranking Mensual de Donantes</h1>
             <p class="page-subtitle">Clasificación mensual calculada según donaciones entregadas y objetivos completados.</p>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
             <form th:action="@{/admin/rankings/calcular}" method="post" class="d-inline">
                 <input type="hidden" name="anio" th:value="${anio}">
                 <input type="hidden" name="mes" th:value="${mes}">
                 <button type="submit" class="btn btn-dt-primary btn-sm">
-                    <i class="fa-solid fa-rotate me-1"></i>Calcular ranking ahora
+                    <i class="fa-solid fa-rotate me-1" aria-hidden="true"></i>Calcular ranking ahora
                 </button>
             </form>
             <a th:href="@{/admin}" class="btn btn-outline-secondary btn-sm">
-                <i class="fa-solid fa-arrow-left me-1"></i>Volver al panel
+                <i class="fa-solid fa-arrow-left me-1" aria-hidden="true"></i>Volver al panel
             </a>
         </div>
     </div>
 
-    <div th:if="${mensajeExito}" class="alert alert-success alert-dismissible fade show mb-4" role="alert">
-        <i class="fa-solid fa-circle-check me-2"></i><span th:text="${mensajeExito}">Éxito</span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <div th:if="${mensajeExito}" class="alert alert-success alert-dismissible fade show mb-4" role="status">
+        <i class="fa-solid fa-circle-check me-2" aria-hidden="true"></i><span th:text="${mensajeExito}">Éxito</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar aviso"></button>
     </div>
     <div th:if="${mensajeError}" class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
-        <i class="fa-solid fa-circle-exclamation me-2"></i><span th:text="${mensajeError}">Error</span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <i class="fa-solid fa-circle-exclamation me-2" aria-hidden="true"></i><span th:text="${mensajeError}">Error</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar error"></button>
     </div>
 
     <!-- Filtro de Período -->
@@ -38,16 +45,24 @@
         <div class="card-body">
             <form th:action="@{/admin/rankings}" method="get" class="row g-3 align-items-end">
                 <div class="col-md-4">
-                    <label class="form-label">Año</label>
-                    <input type="number" name="anio" class="form-control" th:value="${anio}" min="2020" max="2030">
+                    <label for="rankingAnio" class="form-label">Año</label>
+                    <input type="number" id="rankingAnio" name="anio" class="form-control" th:value="${anio}" min="2020" max="2030">
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label">Mes</label>
-                    <select name="mes" class="form-select">
-                        <option th:each="m : ${#numbers.sequence(1, 12)}" 
-                                th:value="${m}" 
-                                th:text="${'Mes ' + m}"
-                                th:selected="${m == mes}">Mes</option>
+                    <label for="rankingMes" class="form-label">Mes</label>
+                    <select id="rankingMes" name="mes" class="form-select">
+                        <option value="1" th:selected="${mes == 1}">Enero</option>
+                        <option value="2" th:selected="${mes == 2}">Febrero</option>
+                        <option value="3" th:selected="${mes == 3}">Marzo</option>
+                        <option value="4" th:selected="${mes == 4}">Abril</option>
+                        <option value="5" th:selected="${mes == 5}">Mayo</option>
+                        <option value="6" th:selected="${mes == 6}">Junio</option>
+                        <option value="7" th:selected="${mes == 7}">Julio</option>
+                        <option value="8" th:selected="${mes == 8}">Agosto</option>
+                        <option value="9" th:selected="${mes == 9}">Septiembre</option>
+                        <option value="10" th:selected="${mes == 10}">Octubre</option>
+                        <option value="11" th:selected="${mes == 11}">Noviembre</option>
+                        <option value="12" th:selected="${mes == 12}">Diciembre</option>
                     </select>
                 </div>
                 <div class="col-md-4">
@@ -62,20 +77,21 @@
     <!-- Tabla de Clasificación -->
     <div class="card">
         <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-            <h6 class="fw-bold mb-0 text-dark">
+            <h2 class="h6 fw-bold mb-0 text-dark">
                 Período <span th:text="${mes + '/' + anio}">10/2026</span>
-            </h6>
+            </h2>
             <span class="badge bg-light text-secondary border" th:text="${#lists.size(rankings) + ' donantes registrados'}">0 donantes</span>
         </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
+                <caption class="visually-hidden">Tabla de clasificación mensual de donantes</caption>
                 <thead>
                     <tr>
-                        <th class="ps-4" style="width: 90px;">Puesto</th>
-                        <th>Donante</th>
-                        <th>Puntaje</th>
-                        <th>Objetivos cumplidos</th>
-                        <th class="pe-4">Reconocimiento</th>
+                        <th scope="col" class="ps-4" style="width: 90px;">Puesto</th>
+                        <th scope="col">Donante</th>
+                        <th scope="col">Puntaje</th>
+                        <th scope="col">Objetivos cumplidos</th>
+                        <th scope="col" class="pe-4">Reconocimiento</th>
                     </tr>
                 </thead>
                 <tbody>

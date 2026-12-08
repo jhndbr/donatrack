@@ -96,7 +96,8 @@ public class DonanteService {
 
         // Validación y normalización geográfica de domicilio si fue provisto
         if (persona.getDireccion() != null && !persona.getDireccion().trim().isBlank()
-                && !"Sin direccion".equalsIgnoreCase(persona.getDireccion().trim())) {
+                && !"Sin direccion".equalsIgnoreCase(persona.getDireccion().trim())
+                && !"Sin dirección".equalsIgnoreCase(persona.getDireccion().trim())) {
             com.donatrack.donaciones.dto.DireccionNormalizadaDto norm = normalizacionService.normalizar(persona.getDireccion());
             persona.setDireccion(norm.nomenclatura());
             persona.setLatitud(norm.latitud());
@@ -140,7 +141,8 @@ public class DonanteService {
 
         // Validación y normalización geográfica de domicilio si fue provisto
         if (persona.getDireccion() != null && !persona.getDireccion().trim().isBlank()
-                && !"Sin direccion".equalsIgnoreCase(persona.getDireccion().trim())) {
+                && !"Sin direccion".equalsIgnoreCase(persona.getDireccion().trim())
+                && !"Sin dirección".equalsIgnoreCase(persona.getDireccion().trim())) {
             com.donatrack.donaciones.dto.DireccionNormalizadaDto norm = normalizacionService.normalizar(persona.getDireccion());
             persona.setDireccion(norm.nomenclatura());
             persona.setLatitud(norm.latitud());
@@ -275,20 +277,25 @@ public class DonanteService {
         if (canal == null) {
             throw new IllegalArgumentException("El canal de notificación preferido es obligatorio");
         }
+        String valorEfectivo = (valor != null && !valor.isBlank())
+                ? valor.trim()
+                : (canal == com.donatrack.common.enums.CanalNotificacion.NINGUNO || canal == com.donatrack.common.enums.CanalNotificacion.EMAIL
+                    ? donante.getEmailPrincipal()
+                    : null);
         boolean encontrado = false;
         for (com.donatrack.donaciones.domain.MedioContacto mc : donante.getMediosContacto()) {
             if (mc.getTipo() == canal) {
                 mc.setEsPredeterminado(true);
-                if (valor != null && !valor.isBlank()) {
-                    mc.setValor(valor);
+                if (valorEfectivo != null && !valorEfectivo.isBlank()) {
+                    mc.setValor(valorEfectivo);
                 }
                 encontrado = true;
             } else {
                 mc.setEsPredeterminado(false);
             }
         }
-        if (!encontrado && valor != null && !valor.isBlank()) {
-            donante.agregarMedioContacto(new com.donatrack.donaciones.domain.MedioContacto(canal, valor, true));
+        if (!encontrado && valorEfectivo != null && !valorEfectivo.isBlank()) {
+            donante.agregarMedioContacto(new com.donatrack.donaciones.domain.MedioContacto(canal, valorEfectivo, true));
         }
         donante.registrarActividad();
         return donanteRepository.save(donante);

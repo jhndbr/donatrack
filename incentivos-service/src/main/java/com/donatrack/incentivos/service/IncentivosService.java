@@ -390,7 +390,11 @@ public class IncentivosService {
                             && p.getFechaCompletada().getYear() == y
                             && p.getFechaCompletada().getMonthValue() == m)
                     .count();
-            int donacionesEnMes = (i == 0) ? Math.max(perfil.getTotalDonaciones(), (int) misionesEnMes) : (int) misionesEnMes;
+            int donacionesEnMes = (i == 0 && perfil.getUltimaDonacionFecha() != null
+                    && perfil.getUltimaDonacionFecha().getYear() == y
+                    && perfil.getUltimaDonacionFecha().getMonthValue() == m)
+                    ? perfil.getTotalDonaciones()
+                    : 0;
             Map<String, Object> itemMes = new LinkedHashMap<>();
             itemMes.put("periodo", periodo);
             itemMes.put("donaciones", donacionesEnMes);
@@ -435,19 +439,23 @@ public class IncentivosService {
         evaluarAscensoCategoria(perfil);
     }
 
-    private void dispararDifusionSocialN8n(String nombreDonante, String nombreInsignia, String imagenUrl) {
-        try {
-            Map<String, String> payload = Map.of(
-                    "donante", nombreDonante,
-                    "insignia", nombreInsignia,
-                    "imagenUrl", imagenUrl,
-                    "mensaje", "¡Felicitaciones " + nombreDonante + "! Ha desbloqueado la insignia " + nombreInsignia + " en DonaTrack."
-            );
-            restTemplate.postForLocation(n8nWebhookUrl, payload);
-            log.info("Disparado webhook n8n para difusion de insignia '{}' del donante '{}'", nombreInsignia, nombreDonante);
-        } catch (Exception e) {
-            log.warn("No se pudo conectar con webhook n8n (simulado si no esta activo): {}", e.getMessage());
+    public boolean dispararDifusionSocialN8n(String nombreDonante, String nombreInsignia, String imagenUrl) {
+        Map<String, String> payload = Map.of(
+                "donante", nombreDonante != null ? nombreDonante : "Donante DonaTrack",
+                "insignia", nombreInsignia != null ? nombreInsignia : "Insignia Solidaria",
+                "imagenUrl", imagenUrl != null ? imagenUrl : "",
+                "mensaje", "¡Felicitaciones " + nombreDonante + "! Ha desbloqueado la insignia " + nombreInsignia + " en DonaTrack."
+        );
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            try {
+                restTemplate.postForLocation(n8nWebhookUrl, payload);
+                log.info("Disparado webhook n8n para difusion de insignia '{}' del donante '{}'", nombreInsignia, nombreDonante);
+                return true;
+            } catch (Exception e) {
+                log.warn("Intento {}/2 fallido al conectar con webhook n8n: {}", attempt, e.getMessage());
+            }
         }
+        return false;
     }
 
     private void evaluarAscensoCategoria(PerfilDonanteIncentivo perfil) {

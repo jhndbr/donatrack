@@ -154,6 +154,9 @@ public class EntregaServiceImpl implements EntregaService {
         return registrarArriboSede(entrega.getId(), observaciones);
     }
 
+    @org.springframework.beans.factory.annotation.Value("${donatrack.frontend.base-url:http://localhost:8086}")
+    private String frontendBaseUrl = "http://localhost:8086";
+
     @Override
     public Entrega registrarArriboSede(String idEntrega, String observaciones) {
         Entrega entrega = obtenerPorId(idEntrega);
@@ -163,7 +166,8 @@ public class EntregaServiceImpl implements EntregaService {
         sincronizarParadaEnRuta(guardada, "EN_PUERTA_SEDE", observaciones);
 
         // Notificar a la entidad beneficiaria que el camión arribó a la puerta
-        String linkConfirmar = "http://localhost:8086/beneficiaria/confirmar?donacionId=" + guardada.getIdDonacion();
+        String baseUrl = (frontendBaseUrl != null && !frontendBaseUrl.isBlank()) ? frontendBaseUrl : "http://localhost:8086";
+        String linkConfirmar = baseUrl + "/beneficiaria/confirmar?donacionId=" + guardada.getIdDonacion();
         com.donatrack.common.events.CamionEnPuertaEvent evento = new com.donatrack.common.events.CamionEnPuertaEvent(
                 guardada.getId(),
                 guardada.getIdDonacion(),
@@ -229,7 +233,8 @@ public class EntregaServiceImpl implements EntregaService {
         }
 
         // Emitir evento AMQP hacia RabbitMQ incluyendo idDonante para el cálculo de incentivos (CU-48)
-        String comprobanteUrl = (fotoUrl != null && !fotoUrl.isBlank()) ? fotoUrl : "http://localhost:8086/comprobantes";
+        String baseUrl = (frontendBaseUrl != null && !frontendBaseUrl.isBlank()) ? frontendBaseUrl : "http://localhost:8086";
+        String comprobanteUrl = (fotoUrl != null && !fotoUrl.isBlank()) ? fotoUrl : baseUrl + "/comprobantes";
         EntregaConfirmadaEvent evento = new EntregaConfirmadaEvent(
                 entrega.getId(),
                 entrega.getIdDonacion(),

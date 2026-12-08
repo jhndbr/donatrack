@@ -27,6 +27,52 @@
         <span th:text="${mensajeExito}">Operación exitosa</span>
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
     </div>
+    <div th:if="${mensajeError}" class="alert alert-danger alert-dismissible fade show py-2 small mb-3" role="alert">
+        <i class="fa-solid fa-circle-exclamation me-2"></i>
+        <span th:text="${mensajeError}">Error</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
+
+    <!-- Selector de canal preferido de notificaciones -->
+    <div class="card mb-4">
+        <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h2 class="h6 fw-semibold mb-0">
+                    <i class="fa-solid fa-sliders me-2 text-primary" aria-hidden="true"></i>Preferencias de notificaciones
+                </h2>
+                <p class="small text-muted mb-0 mt-1">Elegí por qué medio querés recibir los avisos de tus donaciones, recorridos e insignias (o silenciar envíos externos).</p>
+            </div>
+            <form th:action="@{/donante/notificaciones/probar}" method="post" class="d-inline">
+                <input type="hidden" name="donanteId" th:value="${donanteId}">
+                <button type="submit" class="btn btn-outline-secondary btn-sm">
+                    <i class="fa-regular fa-paper-plane me-1" aria-hidden="true"></i>Enviar aviso de prueba
+                </button>
+            </form>
+        </div>
+        <div class="card-body">
+            <form th:action="@{/donante/notificaciones/canal-preferido}" method="post" class="row g-3 align-items-end">
+                <input type="hidden" name="donanteId" th:value="${donanteId}">
+                <div class="col-md-5">
+                    <label class="form-label small fw-semibold" for="canalDonante">¿Cómo querés recibir avisos?</label>
+                    <select class="form-select form-select-sm" id="canalDonante" name="canal" onchange="actualizarCampoContactoDonante()" required>
+                        <option value="EMAIL" th:selected="${canalPreferidoActual == null or canalPreferidoActual == 'EMAIL'}">Correo electrónico (Email)</option>
+                        <option value="WHATSAPP" th:selected="${canalPreferidoActual == 'WHATSAPP'}">WhatsApp (Teléfono)</option>
+                        <option value="SMS" th:selected="${canalPreferidoActual == 'SMS'}">Mensaje de texto (SMS)</option>
+                        <option value="NINGUNO" th:selected="${canalPreferidoActual == 'NINGUNO'}">Solo en el portal (no enviar a mail ni teléfono)</option>
+                    </select>
+                </div>
+                <div class="col-md-5" id="grupoContactoDonante">
+                    <label class="form-label small fw-semibold" for="contactoDonante" id="labelContactoDonante">Email o teléfono de destino</label>
+                    <input type="text" class="form-control form-control-sm" id="contactoDonante" name="contacto"
+                           th:value="${contactoPreferidoActual}"
+                           placeholder="Ej. juan@correo.com o +5491155551234">
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-dt-primary btn-sm w-100">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <div class="card overflow-hidden mb-4">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -110,8 +156,12 @@
                                     <div><strong class="text-dark">Para:</strong> <span th:text="${n['destinatario']}"></span></div>
                                     <div><strong class="text-dark">Fecha:</strong> <span th:text="${n['timestamp'] != null ? (#strings.length(n['timestamp'].toString()) >= 19 ? #strings.substring(n['timestamp'].toString(), 0, 19).replace('T', ' ') : n['timestamp']) : 'Reciente'}"></span></div>
                                 </div>
-                                <div class="notif-content-render p-3" style="max-height: 500px; overflow-y: auto;"
-                                     th:utext="${n['mensaje'] != null ? n['mensaje'] : 'Sin contenido de mensaje.'}">
+                                <div class="notif-content-render p-3">
+                                    <iframe class="w-100 border-0 rounded" style="min-height: 360px;"
+                                            sandbox=""
+                                            title="Contenido de la notificación"
+                                            th:attr="srcdoc=${n['mensaje'] != null ? n['mensaje'] : 'Sin contenido de mensaje.'}">
+                                    </iframe>
                                 </div>
                             </div>
                             <div class="modal-footer bg-light border-top py-2">
@@ -133,6 +183,30 @@
 </div>
 
 <script>
+function actualizarCampoContactoDonante() {
+    const sel = document.getElementById('canalDonante');
+    const grupo = document.getElementById('grupoContactoDonante');
+    const label = document.getElementById('labelContactoDonante');
+    const input = document.getElementById('contactoDonante');
+    if (!sel || !grupo || !label || !input) return;
+    if (sel.value === 'NINGUNO') {
+        grupo.style.opacity = '0.5';
+        input.disabled = true;
+        label.textContent = 'Envíos externos desactivados';
+    } else if (sel.value === 'EMAIL') {
+        grupo.style.opacity = '1';
+        input.disabled = false;
+        label.textContent = 'Correo electrónico de destino';
+        input.placeholder = 'Ej. tuemail@gmail.com';
+    } else {
+        grupo.style.opacity = '1';
+        input.disabled = false;
+        label.textContent = sel.value === 'WHATSAPP' ? 'Número de WhatsApp (con código de área)' : 'Número de teléfono para SMS';
+        input.placeholder = 'Ej. +5491155551234';
+    }
+}
+document.addEventListener('DOMContentLoaded', actualizarCampoContactoDonante);
+
 function filtrarNotificaciones(tipo) {
     const cards = document.querySelectorAll('.notif-card');
     const btnTodas = document.getElementById('btnFiltroTodas');

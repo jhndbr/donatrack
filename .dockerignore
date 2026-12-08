@@ -1,0 +1,13 @@
+.git
+.github
+.mvn
+target/
+**/target/
+logs/
+uploads/
+data/
+**/data/
+.env
+*.md
+Documentacion/
+scripts/

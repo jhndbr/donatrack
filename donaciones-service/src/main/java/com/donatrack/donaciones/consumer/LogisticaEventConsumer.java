@@ -6,7 +6,9 @@ import com.donatrack.common.events.EntregaFallidaEvent;
 import com.donatrack.donaciones.service.DonacionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.ExchangeTypes;
+import org.springframework.amqp.rabbit.annotation.Argument;
 import org.springframework.amqp.rabbit.annotation.Exchange;
 import org.springframework.amqp.rabbit.annotation.Queue;
 import org.springframework.amqp.rabbit.annotation.QueueBinding;
@@ -16,7 +18,7 @@ import org.springframework.stereotype.Component;
 /**
  * Consumidor asíncrono en donaciones-service para sincronización eventual
  * de eventos emitidos por logistica-service (ARCH-01, TASK-P1-05).
- * Garantiza resiliencia distribuida en caso de caída o timeout en peticiones HTTP sincrónicas.
+ * Garantiza resiliencia distribuida con enrutamiento a DLQ ante errores no recuperables.
  */
 @Component
 public class LogisticaEventConsumer {
@@ -31,7 +33,14 @@ public class LogisticaEventConsumer {
 
     @RabbitListener(
             bindings = @QueueBinding(
-                    value = @Queue(value = "q.donaciones.entregas-confirmadas", durable = "true"),
+                    value = @Queue(
+                            value = "q.donaciones.entregas-confirmadas",
+                            durable = "true",
+                            arguments = {
+                                    @Argument(name = "x-dead-letter-exchange", value = "donatrack.dlx"),
+                                    @Argument(name = "x-dead-letter-routing-key", value = "dlq.notificaciones")
+                            }
+                    ),
                     exchange = @Exchange(value = "${donatrack.rabbitmq.exchange:donatrack.events.exchange}", type = ExchangeTypes.TOPIC),
                     key = "${donatrack.rabbitmq.routing-key.entrega-confirmada:entrega.confirmada}"
             )
@@ -53,14 +62,24 @@ public class LogisticaEventConsumer {
                     "LOGISTICA_AMQP",
                     urlEvidencia
             );
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            log.warn("Evento entrega.confirmada omitido por estado de dominio en donación {}: {}", evento.getIdDonacion(), e.getMessage());
         } catch (Exception e) {
-            log.error("Error al sincronizar estado ENTREGADA para donación {}: {}", evento.getIdDonacion(), e.getMessage());
+            log.error("Error al sincronizar estado ENTREGADA para donación {} (enviando a DLQ): {}", evento.getIdDonacion(), e.getMessage());
+            throw new AmqpRejectAndDontRequeueException("Error sincronizando entrega confirmada -> DLQ", e);
         }
     }
 
     @RabbitListener(
             bindings = @QueueBinding(
-                    value = @Queue(value = "q.donaciones.entregas-fallidas", durable = "true"),
+                    value = @Queue(
+                            value = "q.donaciones.entregas-fallidas",
+                            durable = "true",
+                            arguments = {
+                                    @Argument(name = "x-dead-letter-exchange", value = "donatrack.dlx"),
+                                    @Argument(name = "x-dead-letter-routing-key", value = "dlq.notificaciones")
+                            }
+                    ),
                     exchange = @Exchange(value = "${donatrack.rabbitmq.exchange:donatrack.events.exchange}", type = ExchangeTypes.TOPIC),
                     key = "${donatrack.rabbitmq.routing-key.entrega-fallida:entrega.fallida}"
             )
@@ -77,8 +96,11 @@ public class LogisticaEventConsumer {
                     "Incidencia registrada vía AMQP: " + (evento.getMotivoFalla() != null ? evento.getMotivoFalla() : "Sin motivo"),
                     "LOGISTICA_AMQP"
             );
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            log.warn("Evento entrega.fallida omitido por estado de dominio en donación {}: {}", evento.getIdDonacion(), e.getMessage());
         } catch (Exception e) {
-            log.error("Error al sincronizar estado ENTREGA_FALLIDA para donación {}: {}", evento.getIdDonacion(), e.getMessage());
+            log.error("Error al sincronizar estado ENTREGA_FALLIDA para donación {} (enviando a DLQ): {}", evento.getIdDonacion(), e.getMessage());
+            throw new AmqpRejectAndDontRequeueException("Error sincronizando entrega fallida -> DLQ", e);
         }
     }
 }

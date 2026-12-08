@@ -68,14 +68,25 @@ public class FileStorageService {
             throw new IllegalArgumentException("Formato de imagen no permitido: " + extension + ". Formatos aceptados: " + EXTENSIONES_PERMITIDAS);
         }
 
+        // Validación de MIME type declarado
+        String contentType = file.getContentType();
+        if (contentType != null && !contentType.isBlank() && !contentType.toLowerCase().startsWith("image/")) {
+            throw new IllegalArgumentException("El tipo de contenido del archivo no corresponde a una imagen válida: " + contentType);
+        }
+
         // Generar nombre determinístico y único
         String nombreUnico = UUID.randomUUID().toString() + "_" + originalFilename.replaceAll("[^a-zA-Z0-9._-]", "_");
 
         try {
-            Path targetLocation = this.rootLocation.resolve(nombreUnico);
-            try (InputStream inputStream = file.getInputStream()) {
-                Files.copy(inputStream, targetLocation, StandardCopyOption.REPLACE_EXISTING);
+            byte[] bytes = file.getBytes();
+            if (!esFirmaDeImagenValida(bytes)) {
+                throw new IllegalArgumentException("El contenido binario del archivo no corresponde a una imagen JPG, PNG, GIF o WEBP válida.");
             }
+            Path targetLocation = this.rootLocation.resolve(nombreUnico).normalize();
+            if (!targetLocation.startsWith(this.rootLocation)) {
+                throw new SecurityException("Ruta de almacenamiento fuera del directorio permitido.");
+            }
+            Files.write(targetLocation, bytes);
             log.info("Archivo almacenado exitosamente: {} en {}", nombreUnico, targetLocation);
             return nombreUnico;
         } catch (IOException e) {
@@ -94,6 +105,9 @@ public class FileStorageService {
 
         try {
             Path filePath = this.rootLocation.resolve(nombreArchivo).normalize();
+            if (!filePath.startsWith(this.rootLocation)) {
+                throw new SecurityException("Acceso denegado: ruta fuera del directorio de almacenamiento.");
+            }
             Resource resource = new UrlResource(filePath.toUri());
             if (resource.exists() && resource.isReadable()) {
                 return resource;
@@ -103,6 +117,30 @@ public class FileStorageService {
         } catch (MalformedURLException e) {
             throw new RuntimeException("Ruta de archivo malformada: " + nombreArchivo, e);
         }
+    }
+
+    private boolean esFirmaDeImagenValida(byte[] bytes) {
+        if (bytes == null || bytes.length < 4) {
+            return false;
+        }
+        // JPEG: FF D8 FF
+        if ((bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xFF) == 0xD8 && (bytes[2] & 0xFF) == 0xFF) {
+            return true;
+        }
+        // PNG: 89 50 4E 47
+        if ((bytes[0] & 0xFF) == 0x89 && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G') {
+            return true;
+        }
+        // GIF: GIF8
+        if (bytes[0] == 'G' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == '8') {
+            return true;
+        }
+        // WEBP: RIFF....WEBP
+        if (bytes.length >= 12 && bytes[0] == 'R' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == 'F'
+                && bytes[8] == 'W' && bytes[9] == 'E' && bytes[10] == 'B' && bytes[11] == 'P') {
+            return true;
+        }
+        return false;
     }
 
     /**

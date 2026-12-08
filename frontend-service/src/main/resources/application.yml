@@ -24,10 +24,15 @@ spring:
 donatrack:
   api-gateway:
     url: ${API_GATEWAY_URL:http://localhost:8080}
+  frontend:
+    public-url: ${FRONTEND_PUBLIC_URL:http://localhost:8086}
   keycloak:
     url: ${KEYCLOAK_URL:http://localhost:8081}
+    public-url: ${KEYCLOAK_PUBLIC_URL:http://localhost:8081}
     realm: ${KEYCLOAK_REALM:donatrack}
     client-id: ${KEYCLOAK_CLIENT_ID:donatrack-client}
+    admin-user: ${KEYCLOAK_ADMIN_USER:admin}
+    admin-password: ${KEYCLOAK_ADMIN_PASSWORD:admin}
 
 management:
   endpoints:

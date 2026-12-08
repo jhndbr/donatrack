@@ -29,8 +29,36 @@ public class ChoferWebController {
                               Model model,
                               HttpSession session) {
         UserSession userSession = (UserSession) session.getAttribute(AuthInterceptor.SESSION_USER_KEY);
-        List<Map<String, Object>> rutas = apiClient.listarRutas();
+        List<Map<String, Object>> todasLasRutas = apiClient.listarRutas();
         List<Map<String, Object>> camiones = apiClient.listarCamiones();
+
+        // Identificar el camión asignado al chofer logueado (si corresponde)
+        Map<String, Object> camionAsignado = null;
+        if (userSession != null && userSession.isChofer() && camiones != null) {
+            String uName = userSession.getUsername() != null ? userSession.getUsername().trim().toLowerCase() : "";
+            String uEmail = userSession.getEmail() != null ? userSession.getEmail().trim().toLowerCase() : "";
+            camionAsignado = camiones.stream()
+                    .filter(c -> {
+                        Object chUser = c.get("choferUsuario");
+                        if (chUser == null) return false;
+                        String chStr = chUser.toString().trim().toLowerCase();
+                        return (!uName.isBlank() && chStr.equals(uName)) || (!uEmail.isBlank() && chStr.equals(uEmail));
+                    })
+                    .findFirst()
+                    .orElse(null);
+        }
+
+        // Priorizar rutas del camión asignado al chofer si existen
+        List<Map<String, Object>> rutas = todasLasRutas != null ? todasLasRutas : Collections.emptyList();
+        if (camionAsignado != null && camionAsignado.get("patente") != null && !rutas.isEmpty()) {
+            String miPatente = String.valueOf(camionAsignado.get("patente"));
+            List<Map<String, Object>> misRutas = rutas.stream()
+                    .filter(r -> miPatente.equalsIgnoreCase(String.valueOf(r.get("patenteCamion"))))
+                    .toList();
+            if (!misRutas.isEmpty()) {
+                rutas = misRutas;
+            }
+        }
 
         Map<String, Object> rutaActiva = null;
         if (rutaId != null && !rutaId.isBlank()) {
@@ -40,8 +68,13 @@ public class ChoferWebController {
             Optional<Map<String, Object>> enCurso = rutas.stream()
                     .filter(r -> "EN_CURSO".equals(r.get("estado")))
                     .findFirst();
+            Optional<Map<String, Object>> planificada = rutas.stream()
+                    .filter(r -> "PLANIFICADA".equals(r.get("estado")))
+                    .findFirst();
             if (enCurso.isPresent()) {
                 rutaActiva = enCurso.get();
+            } else if (planificada.isPresent()) {
+                rutaActiva = planificada.get();
             } else {
                 rutaActiva = rutas.get(0);
             }
@@ -104,12 +137,56 @@ public class ChoferWebController {
 
         List<Map<String, Object>> flotaEnVivo = apiClient.obtenerFlotaEnVivo();
 
+        // Resolver el camión real de la ruta activa (con su último GPS de flotaEnVivo)
+        Map<String, Object> camionActivo = null;
+        String patenteRuta = (rutaActiva != null && rutaActiva.get("patenteCamion") != null)
+                ? String.valueOf(rutaActiva.get("patenteCamion"))
+                : (camionAsignado != null && camionAsignado.get("patente") != null ? String.valueOf(camionAsignado.get("patente")) : null);
+        String idCamionRuta = (rutaActiva != null && rutaActiva.get("idCamion") != null)
+                ? String.valueOf(rutaActiva.get("idCamion"))
+                : (camionAsignado != null && camionAsignado.get("id") != null ? String.valueOf(camionAsignado.get("id")) : null);
+
+        if (flotaEnVivo != null && !flotaEnVivo.isEmpty()) {
+            if (patenteRuta != null && !patenteRuta.isBlank()) {
+                camionActivo = flotaEnVivo.stream()
+                        .filter(f -> patenteRuta.equalsIgnoreCase(String.valueOf(f.get("patente"))))
+                        .findFirst()
+                        .orElse(null);
+            }
+            if (camionActivo == null && idCamionRuta != null && !idCamionRuta.isBlank()) {
+                camionActivo = flotaEnVivo.stream()
+                        .filter(f -> idCamionRuta.equals(String.valueOf(f.get("idCamion"))) || idCamionRuta.equals(String.valueOf(f.get("id"))))
+                        .findFirst()
+                        .orElse(null);
+            }
+            if (camionActivo == null) {
+                camionActivo = flotaEnVivo.get(0);
+            }
+        } else if (camionAsignado != null) {
+            camionActivo = camionAsignado;
+        } else if (camiones != null && !camiones.isEmpty()) {
+            camionActivo = camiones.get(0);
+        }
+
+        long conteoEntregadas = paradas.stream()
+                .filter(p -> "ENTREGADA".equals(p.get("estadoParada")) || Boolean.TRUE.equals(p.get("completada")))
+                .count();
+        long conteoIncidencias = paradas.stream()
+                .filter(p -> "FALLIDA".equals(p.get("estadoParada")))
+                .count();
+        long conteoPendientes = Math.max(0, paradas.size() - conteoEntregadas - conteoIncidencias);
+
         model.addAttribute("rutas", rutas);
         model.addAttribute("camiones", camiones);
+        model.addAttribute("camionAsignado", camionAsignado);
+        model.addAttribute("camionActivo", camionActivo);
         model.addAttribute("flotaEnVivo", flotaEnVivo);
         model.addAttribute("rutaActiva", rutaActiva);
         model.addAttribute("paradas", paradas);
         model.addAttribute("entregas", entregas);
+        model.addAttribute("conteoEntregadas", conteoEntregadas);
+        model.addAttribute("conteoIncidencias", conteoIncidencias);
+        model.addAttribute("conteoPendientes", conteoPendientes);
         model.addAttribute("userSession", userSession);
 
         return "chofer/ruta";

@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout(~{::title}, ~{::content})}">
+<head>
+    <title>Completar perfil SSO — DonaTrack</title>
+</head>
+<body>
+<div th:fragment="content">
+    <div class="row justify-content-center py-2">
+        <div class="col-md-9 col-lg-7">
+            <div class="card p-4 p-md-5">
+                <div class="mb-3">
+                    <h1 class="h4 fw-bold mb-1">Completá tu perfil en DonaTrack</h1>
+                    <p class="text-secondary small mb-0">Elegí cómo vas a participar en la plataforma. No necesitás crear contraseña: tu acceso queda vinculado a tu cuenta SSO.</p>
+                </div>
+
+                <!-- Banner de cuenta verificada con Google / SSO -->
+                <div class="d-flex align-items-center gap-3 p-3 rounded-3 bg-light border mb-4">
+                    <span class="d-inline-flex align-items-center justify-content-center rounded-circle bg-white border text-danger flex-shrink-0" style="width: 38px; height: 38px;" aria-hidden="true">
+                        <i class="fa-brands fa-google"></i>
+                    </span>
+                    <div class="small min-w-0">
+                        <div class="fw-semibold text-dark text-truncate" th:text="${ssoProfile.nombreCompleto}">Usuario Google</div>
+                        <div class="text-muted text-truncate">
+                            Cuenta verificada: <strong class="text-dark" th:text="${ssoProfile.email}">usuario@gmail.com</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <div th:if="${mensajeError}" class="alert alert-danger py-2 small mb-3" role="alert">
+                    <i class="fa-solid fa-circle-exclamation me-1" aria-hidden="true"></i>
+                    <span th:text="${mensajeError}">Error</span>
+                </div>
+
+                <ul class="nav nav-pills nav-fill mb-4 p-1 bg-light rounded-3 border" id="sso-pills-tab" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active rounded-2 small fw-medium py-2" id="sso-tab-donante" data-bs-toggle="pill" data-bs-target="#sso-donante" type="button" role="tab">
+                            Donante particular
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link rounded-2 small fw-medium py-2" id="sso-tab-juridica" data-bs-toggle="pill" data-bs-target="#sso-juridica" type="button" role="tab">
+                            Empresa / Institución
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link rounded-2 small fw-medium py-2" id="sso-tab-entidad" data-bs-toggle="pill" data-bs-target="#sso-entidad" type="button" role="tab">
+                            Entidad beneficiaria
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content">
+                    <!-- Tab 1: Donante particular (rápido: DNI y dirección opcionales) -->
+                    <div class="tab-pane fade show active" id="sso-donante" role="tabpanel">
+                        <form action="/registro/completar-sso" method="post">
+                            <input type="hidden" name="tipoPerfil" value="DONANTE">
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label" for="ssoNombre">Nombre <span class="text-danger">*</span></label>
+                                    <input type="text" id="ssoNombre" name="nombre" class="form-control" th:value="${ssoProfile.nombre}" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="ssoApellido">Apellido <span class="text-danger">*</span></label>
+                                    <input type="text" id="ssoApellido" name="apellido" class="form-control" th:value="${ssoProfile.apellido}" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="ssoCanalDon">¿Por dónde recibir notificaciones?</label>
+                                    <select id="ssoCanalDon" name="medioPreferido" class="form-select">
+                                        <option value="EMAIL" selected>Correo electrónico (Email)</option>
+                                        <option value="WHATSAPP">WhatsApp</option>
+                                        <option value="SMS">SMS (Teléfono)</option>
+                                        <option value="NINGUNO">Solo en el portal</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="ssoTelDon">Teléfono / WhatsApp <span class="text-muted fw-normal">(opcional)</span></label>
+                                    <input type="text" id="ssoTelDon" name="telefono" class="form-control" placeholder="+54 9 11 1234-5678">
+                                </div>
+
+                                <div class="col-12">
+                                    <details class="border rounded-3 p-3 bg-light">
+                                        <summary class="small fw-medium text-secondary" style="cursor: pointer;">
+                                            Datos adicionales opcionales (DNI, edad, género y dirección)
+                                        </summary>
+                                        <div class="row g-3 mt-1">
+                                            <div class="col-md-4">
+                                                <label class="form-label" for="ssoDni">DNI <span class="text-muted fw-normal">(opcional)</span></label>
+                                                <input type="text" id="ssoDni" name="dni" class="form-control" placeholder="35123456">
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label class="form-label" for="ssoEdad">Edad <span class="text-muted fw-normal">(opcional)</span></label>
+                                                <input type="number" id="ssoEdad" name="edad" class="form-control" placeholder="30" min="18" max="110">
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label class="form-label" for="ssoGenero">Género</label>
+                                                <select id="ssoGenero" name="genero" class="form-select">
+                                                    <option value="No especificado" selected>Prefiero no decir</option>
+                                                    <option value="Femenino">Femenino</option>
+                                                    <option value="Masculino">Masculino</option>
+                                                    <option value="Otro">Otro</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-12">
+                                                <label class="form-label" for="ssoDirDon">Dirección <span class="text-muted fw-normal">(opcional)</span></label>
+                                                <input type="text" id="ssoDirDon" name="direccion" class="form-control" placeholder="Av. Medrano 951, CABA">
+                                            </div>
+                                        </div>
+                                    </details>
+                                </div>
+
+                                <div class="col-12 mt-3">
+                                    <button type="submit" class="btn btn-dt-primary w-100 py-2">
+                                        Ingresar como donante particular
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Tab 2: Persona Jurídica -->
+                    <div class="tab-pane fade" id="sso-juridica" role="tabpanel">
+                        <form action="/registro/completar-sso" method="post">
+                            <input type="hidden" name="tipoPerfil" value="JURIDICA">
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label" for="ssoRazonJur">Razón social <span class="text-danger">*</span></label>
+                                    <input type="text" id="ssoRazonJur" name="razonSocial" class="form-control" placeholder="Alimentos del Sur S.A." required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="ssoCuit">CUIT <span class="text-danger">*</span></label>
+                                    <input type="text" id="ssoCuit" name="cuit" class="form-control" placeholder="30-11223344-9" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="ssoTipoOrg">Tipo de organización <span class="text-danger">*</span></label>
+                                    <select id="ssoTipoOrg" name="tipoOrganizacion" class="form-select">
+                                        <option value="Empresa" selected>Empresa</option>
+                                        <option value="ONG">ONG</option>
+                                        <option value="Institucion">Institución</option>
+                                        <option value="Gubernamental">Gubernamental</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="ssoRubro">Rubro <span class="text-danger">*</span></label>
+                                    <input type="text" id="ssoRubro" name="rubro" class="form-control" placeholder="Alimentos, logística, salud..." required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="ssoRepJur">Persona representante</label>
+                                    <input type="text" id="ssoRepJur" name="representante" class="form-control" th:value="${ssoProfile.nombreCompleto}">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="ssoTelJur">Teléfono <span class="text-muted fw-normal">(opcional)</span></label>
+                                    <input type="text" id="ssoTelJur" name="telefono" class="form-control" placeholder="+54 11 4000-0000">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="ssoCanalJur">Canal preferido de notificaciones</label>
+                                    <select id="ssoCanalJur" name="medioPreferido" class="form-select">
+                                        <option value="EMAIL" selected>Correo electrónico (Email)</option>
+                                        <option value="WHATSAPP">WhatsApp</option>
+                                        <option value="SMS">SMS</option>
+                                        <option value="NINGUNO">Solo en el portal</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="ssoDirJur">Dirección <span class="text-muted fw-normal">(opcional)</span></label>
+                                    <input type="text" id="ssoDirJur" name="direccion" class="form-control" placeholder="Bouchard 680, CABA">
+                                </div>
+                                <div class="col-12 mt-3">
+                                    <button type="submit" class="btn btn-dt-primary w-100 py-2">
+                                        Ingresar como empresa / institución donante
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Tab 3: Entidad Beneficiaria -->
+                    <div class="tab-pane fade" id="sso-entidad" role="tabpanel">
+                        <form action="/registro/completar-sso" method="post">
+                            <input type="hidden" name="tipoPerfil" value="ENTIDAD">
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    <label class="form-label" for="ssoRazonEnt">Nombre / Razón social de la entidad <span class="text-danger">*</span></label>
+                                    <input type="text" id="ssoRazonEnt" name="razonSocial" class="form-control" placeholder="Comedor Comunitario Esperanza" required>
+                                </div>
+                                <div class="col-md-7">
+                                    <label class="form-label" for="ssoDirEnt">Dirección completa de la sede <span class="text-danger">*</span></label>
+                                    <input type="text" id="ssoDirEnt" name="direccion" class="form-control" placeholder="Av. Corrientes 4500, CABA" required>
+                                    <div class="form-text small">Obligatoria para el ruteo logístico de entregas en CABA / AMBA.</div>
+                                </div>
+                                <div class="col-md-5">
+                                    <label class="form-label" for="ssoTelEnt">Teléfono de la sede <span class="text-danger">*</span></label>
+                                    <input type="text" id="ssoTelEnt" name="telefono" class="form-control" placeholder="11-4444-5555" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="ssoCanalEnt">Canal preferido de notificaciones</label>
+                                    <select id="ssoCanalEnt" name="medioPreferido" class="form-select">
+                                        <option value="EMAIL" selected>Correo electrónico (Email)</option>
+                                        <option value="WHATSAPP">WhatsApp</option>
+                                        <option value="SMS">SMS</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="ssoEmailsExtra">Otros correos de representantes <span class="text-muted fw-normal">(opcional)</span></label>
+                                    <input type="text" id="ssoEmailsExtra" name="emailsAdicionales" class="form-control" placeholder="rep2@comedor.org, rep3@comedor.org">
+                                </div>
+                                <div class="col-12 mt-3">
+                                    <button type="submit" class="btn btn-dt-primary w-100 py-2">
+                                        Registrar e ingresar como entidad beneficiaria
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        #sso-pills-tab .nav-link { color: var(--color-text-secondary); }
+        #sso-pills-tab .nav-link.active {
+            background-color: var(--color-surface);
+            color: var(--color-text);
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+        }
+    </style>
+</div>
+</body>
+</html>

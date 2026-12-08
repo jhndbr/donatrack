@@ -24,6 +24,7 @@ public class AuthService {
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
     private final ApiClientService apiClient;
     private final RestTemplate restTemplate;
+    private final KeycloakAdminService keycloakAdminService;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     private final Map<String, String> credencialesRegistradas = new java.util.concurrent.ConcurrentHashMap<>();
@@ -41,8 +42,16 @@ public class AuthService {
     private String clientId;
 
     public AuthService(ApiClientService apiClient, RestTemplate restTemplate) {
+        this(apiClient, restTemplate, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public AuthService(ApiClientService apiClient,
+                       RestTemplate restTemplate,
+                       @org.springframework.beans.factory.annotation.Autowired(required = false) KeycloakAdminService keycloakAdminService) {
         this.apiClient = apiClient;
         this.restTemplate = restTemplate;
+        this.keycloakAdminService = keycloakAdminService;
         putDefaultCredencial("admin@donatrack.org", "admin123");
         putDefaultCredencial("admin", "admin123");
         putDefaultCredencial("juan.donante@example.com", "donante123");
@@ -78,11 +87,28 @@ public class AuthService {
     }
 
     public void registrarCredencial(String email, String password) {
+        registrarCredencial(email, password, null, null);
+    }
+
+    public void registrarCredencial(String email, String password, String nombreCompleto, String realmRole) {
         if (email != null && password != null && !password.isBlank()) {
             String key = email.trim().toLowerCase();
             String hashed = passwordEncoder.encode(password);
             credencialesRegistradas.put(key, hashed);
+            if (realmRole != null && !realmRole.isBlank()) {
+                rolesRegistrados.put(key, realmRole.trim());
+            }
+            if (nombreCompleto != null && !nombreCompleto.isBlank()) {
+                nombresRegistrados.put(key, nombreCompleto.trim());
+            }
             guardarCredencialesLocales();
+
+            // Sincronizar con Keycloak Admin API cuando el identificador es un correo o se especificó un rol
+            if (keycloakAdminService != null && (key.contains("@") || (realmRole != null && !realmRole.isBlank()))) {
+                String[] partes = separarNombreApellido(nombreCompleto, key);
+                String emailKc = key.contains("@") ? key : key + "@donatrack.org";
+                keycloakAdminService.sincronizarUsuario(key, emailKc, partes[0], partes[1], password, realmRole);
+            }
             log.info("Credencial registrada y persistida en AuthService para usuario: {}", key);
         }
     }
@@ -96,8 +122,70 @@ public class AuthService {
                 nombresRegistrados.put(key, nombreCompleto.trim());
             }
             guardarCredencialesLocales();
+            if (keycloakAdminService != null) {
+                String[] partes = separarNombreApellido(nombreCompleto, key);
+                String emailKc = key.contains("@") ? key : key + "@donatrack.org";
+                keycloakAdminService.sincronizarUsuario(key, emailKc, partes[0], partes[1], password, "ROLE_CHOFER");
+            }
             log.info("Cuenta ROLE_CHOFER registrada y persistida para usuario: {} ({})", key, nombreCompleto);
         }
+    }
+
+    private String[] separarNombreApellido(String nombreCompleto, String fallback) {
+        if (nombreCompleto == null || nombreCompleto.isBlank()) {
+            String base = fallback.contains("@") ? fallback.substring(0, fallback.indexOf('@')) : fallback;
+            return new String[]{ base, "DonaTrack" };
+        }
+        String[] tokens = nombreCompleto.trim().split("\\s+", 2);
+        return tokens.length > 1 ? tokens : new String[]{ tokens[0], "DonaTrack" };
+    }
+
+    public boolean existeChofer(String username) {
+        if (username == null || username.isBlank()) {
+            return false;
+        }
+        String key = username.trim().toLowerCase();
+        return "ROLE_CHOFER".equals(rolesRegistrados.get(key)) && credencialesRegistradas.containsKey(key);
+    }
+
+    public List<Map<String, String>> listarChoferes() {
+        return rolesRegistrados.entrySet().stream()
+                .filter(e -> "ROLE_CHOFER".equals(e.getValue()))
+                .filter(e -> !"chofer".equals(e.getKey())) // evitar duplicar alias corto de chofer@donatrack.org
+                .sorted(Map.Entry.comparingByKey())
+                .map(e -> {
+                    String usuario = e.getKey();
+                    String nombre = nombresRegistrados.getOrDefault(usuario, "Chofer Flota");
+                    boolean esDemo = "chofer@donatrack.org".equals(usuario) || "chofer.ae789xy@donatrack.org".equals(usuario);
+                    return Map.of(
+                            "usuario", usuario,
+                            "nombre", nombre,
+                            "esDemo", String.valueOf(esDemo)
+                    );
+                })
+                .toList();
+    }
+
+    public boolean eliminarChofer(String username) {
+        if (username == null || username.isBlank()) {
+            return false;
+        }
+        String key = username.trim().toLowerCase();
+        if ("chofer".equals(key) || "chofer@donatrack.org".equals(key)) {
+            return false; // proteger cuenta demo base
+        }
+        if (!"ROLE_CHOFER".equals(rolesRegistrados.get(key))) {
+            return false;
+        }
+        rolesRegistrados.remove(key);
+        credencialesRegistradas.remove(key);
+        nombresRegistrados.remove(key);
+        guardarCredencialesLocales();
+        if (keycloakAdminService != null) {
+            keycloakAdminService.eliminarUsuario(key);
+        }
+        log.info("Cuenta ROLE_CHOFER eliminada para usuario: {}", key);
+        return true;
     }
 
     public boolean verificarPassword(String rawPassword, String storedHashOrPlain) {
@@ -177,7 +265,7 @@ public class AuthService {
         String tokenKeycloak = obtenerTokenKeycloak(userClean, password);
         if (tokenKeycloak != null) {
             log.info("Token OIDC obtenido exitosamente de Keycloak para usuario: {}", userClean);
-            UserSession session = armarSesionDesdeUsuario(userClean);
+            UserSession session = armarSesionDesdeUsuario(userClean, tokenKeycloak);
             session.setAccessToken(tokenKeycloak);
             return Optional.of(session);
         }
@@ -211,15 +299,230 @@ public class AuthService {
         return null;
     }
 
-    private UserSession armarSesionDesdeUsuario(String userClean) {
-        if (userClean.contains("admin")) {
-            return new UserSession("admin", "Administrador Central", "admin@donatrack.org", "ROLE_ADMIN");
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> extraerClaimsDeJwt(String jwt) {
+        if (jwt == null || jwt.isBlank()) {
+            return java.util.Collections.emptyMap();
         }
-        if (userClean.contains("chofer")) {
+        try {
+            String[] parts = jwt.split("\\.");
+            if (parts.length < 2) return java.util.Collections.emptyMap();
+            byte[] decoded = java.util.Base64.getUrlDecoder().decode(parts[1]);
+            com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
+            return om.readValue(decoded, Map.class);
+        } catch (Exception e) {
+            log.warn("No se pudieron decodificar claims del JWT de Keycloak: {}", e.getMessage());
+            return java.util.Collections.emptyMap();
+        }
+    }
+
+    public record SsoProfile(
+            String email,
+            String nombre,
+            String apellido,
+            String nombreCompleto,
+            String accessToken,
+            String idToken
+    ) implements java.io.Serializable {
+        public SsoProfile(String email, String nombre, String apellido, String nombreCompleto, String accessToken) {
+            this(email, nombre, apellido, nombreCompleto, accessToken, null);
+        }
+    }
+
+    public void asignarRolKeycloakPorEmail(String email, String realmRole) {
+        if (keycloakAdminService != null && email != null && !email.isBlank() && realmRole != null && !realmRole.isBlank()) {
+            keycloakAdminService.asignarRolPorEmail(email.trim().toLowerCase(), realmRole.trim());
+        }
+    }
+
+    /**
+     * Extrae email, nombre y apellido desde los tokens OIDC emitidos por Keycloak/Google.
+     */
+    public Optional<SsoProfile> extraerPerfilOidc(String accessToken, String idToken) {
+        if (accessToken == null || accessToken.isBlank()) {
+            return Optional.empty();
+        }
+        Map<String, Object> claims = extraerClaimsDeJwt(accessToken);
+        if (claims.isEmpty() && idToken != null) {
+            claims = extraerClaimsDeJwt(idToken);
+        }
+        Map<String, Object> idClaims = (idToken != null && !idToken.isBlank())
+                ? extraerClaimsDeJwt(idToken)
+                : java.util.Collections.emptyMap();
+
+        String email = firstNonBlank(
+                claims.get("email"), idClaims.get("email"),
+                claims.get("preferred_username"), idClaims.get("preferred_username")
+        );
+        if (email == null || email.isBlank()) {
+            return Optional.empty();
+        }
+        String emailNorm = email.trim().toLowerCase();
+        String given = firstNonBlank(claims.get("given_name"), idClaims.get("given_name"));
+        String family = firstNonBlank(claims.get("family_name"), idClaims.get("family_name"));
+        String full = firstNonBlank(claims.get("name"), idClaims.get("name"));
+
+        if (given == null || family == null) {
+            String[] partes = separarNombreApellido(full, emailNorm);
+            if (given == null) given = partes[0];
+            if (family == null) family = partes[1];
+        }
+        if (full == null || full.isBlank()) {
+            full = (given + " " + family).trim();
+        }
+        return Optional.of(new SsoProfile(emailNorm, given, family, full, accessToken, idToken));
+    }
+
+    /**
+     * Resuelve una sesión existente para un usuario autenticado vía OIDC (Keycloak / Google).
+     * Si el usuario aún no está registrado ni como Admin/Chofer ni como Entidad ni como Donante
+     * en donaciones-service, retorna Optional.empty() para mostrar la pantalla propia de
+     * onboarding de DonaTrack (/registro/completar-sso) donde podrá elegir su tipo de cuenta.
+     */
+    public Optional<UserSession> resolverSesionExistenteDesdeOidc(String accessToken, String idToken) {
+        Optional<SsoProfile> profileOpt = extraerPerfilOidc(accessToken, idToken);
+        if (profileOpt.isEmpty()) {
+            return Optional.empty();
+        }
+        SsoProfile p = profileOpt.get();
+        String emailNorm = p.email();
+        String nombreCompleto = p.nombreCompleto();
+
+        java.util.Set<String> jwtRoles = extraerRolesDeJwt(accessToken);
+        if (jwtRoles.contains("ROLE_ADMIN") || jwtRoles.contains("ADMIN")) {
+            UserSession s = new UserSession(emailNorm, nombreCompleto, emailNorm, "ROLE_ADMIN");
+            s.setAccessToken(accessToken);
+            return Optional.of(s);
+        }
+        if (jwtRoles.contains("ROLE_CHOFER") || jwtRoles.contains("CHOFER")) {
+            UserSession s = new UserSession(emailNorm, nombreCompleto, emailNorm, "ROLE_CHOFER");
+            s.setAccessToken(accessToken);
+            return Optional.of(s);
+        }
+
+        List<Map<String, Object>> entidades = apiClient.listarEntidades();
+        Optional<Map<String, Object>> entOpt = entidades.stream()
+                .filter(e -> coincideEmailOId(e, emailNorm))
+                .findFirst();
+        if (entOpt.isPresent()) {
+            Map<String, Object> ent = entOpt.get();
+            Long id = ent.get("id") instanceof Number n ? n.longValue() : 1L;
+            String nombre = ent.get("razonSocial") != null ? ent.get("razonSocial").toString() : nombreCompleto;
+            UserSession s = new UserSession(emailNorm, nombre, emailNorm, "ROLE_BENEFICIARIA");
+            s.setEntidadId(id);
+            s.setAccessToken(accessToken);
+            return Optional.of(s);
+        }
+
+        List<Map<String, Object>> donantes = apiClient.listarDonantes();
+        Optional<Map<String, Object>> donOpt = donantes.stream()
+                .filter(d -> coincideEmailDonante(d, emailNorm))
+                .findFirst();
+        if (donOpt.isPresent()) {
+            Map<String, Object> d = donOpt.get();
+            Long donanteId = d.get("id") instanceof Number n ? n.longValue() : null;
+            String nombreFinal = d.get("nombreCompleto") != null ? d.get("nombreCompleto").toString() : nombreCompleto;
+            UserSession s = new UserSession(emailNorm, nombreFinal, emailNorm, "ROLE_DONANTE");
+            if (donanteId != null) {
+                s.setDonanteId(donanteId);
+            }
+            s.setAccessToken(accessToken);
+            return Optional.of(s);
+        }
+
+        return Optional.empty();
+    }
+
+    /**
+     * Completa el inicio de sesión tras un OIDC Authorization Code Flow (fallback directo).
+     */
+    public Optional<UserSession> autenticarDesdeOidcTokens(String accessToken, String idToken) {
+        Optional<UserSession> existente = resolverSesionExistenteDesdeOidc(accessToken, idToken);
+        if (existente.isPresent()) {
+            return existente;
+        }
+        Optional<SsoProfile> profileOpt = extraerPerfilOidc(accessToken, idToken);
+        if (profileOpt.isEmpty()) {
+            return Optional.empty();
+        }
+        SsoProfile p = profileOpt.get();
+        String dniSso = "SSO-" + Math.abs(p.email().hashCode());
+        Map<String, Object> nuevoBody = Map.of(
+                "nombre", p.nombre(),
+                "apellido", p.apellido(),
+                "nroDocumento", dniSso,
+                "edad", 25,
+                "genero", "No especificado",
+                "direccion", "",
+                "mediosContacto", List.of(Map.of("tipo", "EMAIL", "valor", p.email(), "esPredeterminado", true))
+        );
+        Map<String, Object> creado = apiClient.crearDonanteHumana(nuevoBody);
+        Long donanteId = (creado != null && creado.get("id") instanceof Number n) ? n.longValue() : null;
+        asignarRolKeycloakPorEmail(p.email(), "ROLE_DONANTE");
+
+        UserSession s = new UserSession(p.email(), p.nombreCompleto(), p.email(), "ROLE_DONANTE");
+        if (donanteId != null) {
+            s.setDonanteId(donanteId);
+        }
+        s.setAccessToken(accessToken);
+        return Optional.of(s);
+    }
+
+    private String firstNonBlank(Object... vals) {
+        if (vals == null) return null;
+        for (Object v : vals) {
+            if (v != null && !v.toString().isBlank()) {
+                return v.toString().trim();
+            }
+        }
+        return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private java.util.Set<String> extraerRolesDeJwt(String jwt) {
+        java.util.Set<String> roles = new java.util.HashSet<>();
+        if (jwt == null || jwt.isBlank()) {
+            return roles;
+        }
+        try {
+            String[] parts = jwt.split("\\.");
+            if (parts.length < 2) return roles;
+            byte[] decoded = java.util.Base64.getUrlDecoder().decode(parts[1]);
+            com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
+            Map<String, Object> claims = om.readValue(decoded, Map.class);
+            Object realmAccess = claims.get("realm_access");
+            if (realmAccess instanceof Map<?, ?> ra && ra.get("roles") instanceof java.util.Collection<?> col) {
+                for (Object r : col) {
+                    if (r != null) roles.add(r.toString().toUpperCase());
+                }
+            }
+        } catch (Exception e) {
+            log.warn("No se pudieron extraer roles del JWT de Keycloak: {}", e.getMessage());
+        }
+        return roles;
+    }
+
+    private UserSession armarSesionDesdeUsuario(String userClean, String tokenKeycloak) {
+        java.util.Set<String> jwtRoles = extraerRolesDeJwt(tokenKeycloak);
+        if (jwtRoles.contains("ROLE_ADMIN") || jwtRoles.contains("ADMIN")) {
+            return new UserSession(userClean, "Administrador Central", "admin@donatrack.org", "ROLE_ADMIN");
+        }
+        if (jwtRoles.contains("ROLE_CHOFER") || jwtRoles.contains("CHOFER")) {
             return new UserSession(userClean, "Chofer Flota", userClean, "ROLE_CHOFER");
         }
-        if (userClean.contains("comedor") || userClean.contains("esperanza")) {
+        if (jwtRoles.contains("ROLE_BENEFICIARIA") || jwtRoles.contains("BENEFICIARIA")) {
             List<Map<String, Object>> entidades = apiClient.listarEntidades();
+            Optional<Map<String, Object>> entOpt = entidades.stream()
+                    .filter(e -> coincideEmailOId(e, userClean))
+                    .findFirst();
+            if (entOpt.isPresent()) {
+                Map<String, Object> ent = entOpt.get();
+                Long id = ent.get("id") instanceof Number ? ((Number) ent.get("id")).longValue() : 1L;
+                String nombre = ent.get("razonSocial") != null ? ent.get("razonSocial").toString() : "Entidad Beneficiaria";
+                UserSession s = new UserSession(userClean, nombre, userClean, "ROLE_BENEFICIARIA");
+                s.setEntidadId(id);
+                return s;
+            }
             Long entId = obtenerOCrearEntidadDemo(entidades);
             UserSession s = new UserSession(userClean, "Comedor Esperanza", "esperanza@comedor.org", "ROLE_BENEFICIARIA");
             s.setEntidadId(entId);

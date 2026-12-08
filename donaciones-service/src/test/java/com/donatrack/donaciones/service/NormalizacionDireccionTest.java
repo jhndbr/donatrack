@@ -58,7 +58,7 @@ public class NormalizacionDireccionTest {
     }
 
     @Test
-    @DisplayName("Dirección real argentina debe normalizarse con nomenclatura oficial y coordenadas GPS")
+    @DisplayName("Dirección real de CABA debe normalizarse estrictamente en CABA con coordenadas GPS locales")
     void testNormalizarDireccionRealValida() {
         DireccionNormalizadaDto resultado = normalizacionService.evaluarDireccion("Av. Corrientes 1234, CABA");
 
@@ -67,7 +67,39 @@ public class NormalizacionDireccionTest {
         assertTrue(resultado.nomenclatura().toUpperCase().contains("CORRIENTES"), "Debe contener el nombre de la calle");
         assertNotNull(resultado.latitud(), "Debe tener latitud");
         assertNotNull(resultado.longitud(), "Debe tener longitud");
+        assertTrue(resultado.latitud() >= -34.72 && resultado.latitud() <= -34.52,
+                "La latitud debe pertenecer a CABA, fue: " + resultado.latitud());
+        assertTrue(resultado.longitud() >= -58.55 && resultado.longitud() <= -58.32,
+                "La longitud debe pertenecer a CABA, fue: " + resultado.longitud());
         assertEquals(1234, resultado.altura(), "La altura catastral debe ser 1234");
+    }
+
+    @Test
+    @DisplayName("Dirección sin provincia especificada prioriza CABA/AMBA y no salta a otras provincias")
+    void testDireccionSinProvinciaPriorizaCabaAmba() {
+        DireccionNormalizadaDto resultado = normalizacionService.evaluarDireccion("Av. Corrientes 4500");
+
+        assertTrue(resultado.esValida(), "Debe ser válida");
+        assertNotNull(resultado.latitud());
+        assertNotNull(resultado.longitud());
+        assertTrue(resultado.latitud() >= -35.05 && resultado.latitud() <= -34.25,
+                "La latitud debe pertenecer a CABA/AMBA, fue: " + resultado.latitud());
+        assertTrue(resultado.longitud() >= -59.05 && resultado.longitud() <= -58.05,
+                "La longitud debe pertenecer a CABA/AMBA, fue: " + resultado.longitud());
+    }
+
+    @Test
+    @DisplayName("Dirección de partido AMBA/GBA se normaliza dentro del área metropolitana")
+    void testNormalizarDireccionAmba() {
+        DireccionNormalizadaDto resultado = normalizacionService.evaluarDireccion("Av. Maipú 1500, Vicente López, Buenos Aires");
+
+        assertTrue(resultado.esValida(), "Debe ser válida");
+        assertNotNull(resultado.latitud());
+        assertNotNull(resultado.longitud());
+        assertTrue(resultado.latitud() >= -35.05 && resultado.latitud() <= -34.25,
+                "La latitud debe pertenecer a AMBA, fue: " + resultado.latitud());
+        assertTrue(resultado.longitud() >= -59.05 && resultado.longitud() <= -58.05,
+                "La longitud debe pertenecer a AMBA, fue: " + resultado.longitud());
     }
 
     @Test

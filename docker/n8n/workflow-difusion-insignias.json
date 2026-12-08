@@ -1,0 +1,71 @@
+{
+  "name": "DonaTrack — Difusión Automática de Insignias (CU-55)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "insignias",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook-insignias",
+      "name": "Webhook Insignias DonaTrack",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [260, 300],
+      "webhookId": "donatrack-insignias"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "post-text",
+              "name": "publicacionGenerada",
+              "value": "=🎉 ¡Felicitaciones {{ $json.body.donante || $json.donante || 'Donante Solidario' }}! Acaba de desbloquear la insignia «{{ $json.body.insignia || $json.insignia || 'Colaborador DonaTrack' }}» en DonaTrack. #DonaTrack #ImpactoSocial",
+              "type": "string"
+            },
+            {
+              "id": "estado",
+              "name": "estado",
+              "value": "PUBLICADO_OK",
+              "type": "string"
+            },
+            {
+              "id": "fecha",
+              "name": "timestamp",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "armar-publicacion",
+      "name": "Formatear Publicación Social",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.3,
+      "position": [520, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Insignias DonaTrack": {
+      "main": [
+        [
+          {
+            "node": "Formatear Publicación Social",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all",
+    "saveExecutionProgress": true
+  }
+}

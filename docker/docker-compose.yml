@@ -69,6 +69,11 @@ services:
       - "8025:8025"  # Web UI
     environment:
       MP_MAX_MESSAGES: 500
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8025/livez"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
 
   # Identity Provider para Autenticación, JWT, Roles y Social Login (Bonus Entrega 5/6)
   keycloak:
@@ -83,6 +88,12 @@ services:
       - "8081:8081"
     volumes:
       - ./keycloak:/opt/keycloak/data/import:ro
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8081"]
+      interval: 20s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     depends_on:
       postgres:
         condition: service_healthy
@@ -120,6 +131,13 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
     depends_on:
       - prometheus
 
@@ -136,6 +154,7 @@ services:
       WEBHOOK_URL: http://localhost:5678/
     volumes:
       - n8n_data:/home/node/.n8n
+      - ./n8n:/opt/donatrack-n8n:ro
 
   # =========================================================================
   # MICROSERVICIOS CONTENEDORIZADOS (Entrega 6 — Despliegue Cloud / Full)
@@ -147,7 +166,7 @@ services:
       dockerfile: Dockerfile
     container_name: donatrack-donaciones-service
     restart: unless-stopped
-    profiles: ["full", "cloud", "observability"]
+    profiles: ["full", "cloud"]
     expose:
       - "8082"
     volumes:
@@ -177,7 +196,7 @@ services:
       dockerfile: Dockerfile
     container_name: donatrack-logistica-service
     restart: unless-stopped
-    profiles: ["full", "cloud", "observability"]
+    profiles: ["full", "cloud"]
     expose:
       - "8083"
     environment:
@@ -206,7 +225,7 @@ services:
       dockerfile: Dockerfile
     container_name: donatrack-incentivos-service
     restart: unless-stopped
-    profiles: ["full", "cloud", "observability"]
+    profiles: ["full", "cloud"]
     expose:
       - "8084"
     environment:
@@ -235,7 +254,7 @@ services:
       dockerfile: Dockerfile
     container_name: donatrack-notificaciones-service
     restart: unless-stopped
-    profiles: ["full", "cloud", "observability"]
+    profiles: ["full", "cloud"]
     expose:
       - "8085"
     environment:
@@ -252,6 +271,8 @@ services:
       SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: ${SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH:-false}
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: ${SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE:-false}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED: ${SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED:-false}
+      DONATRACK_MAIL_FROM: ${DONATRACK_MAIL_FROM:-notificaciones@donatrack.org}
       DONATRACK_ADMIN_EMAIL: ${DONATRACK_ADMIN_EMAIL:-admin@donatrack.org}
       DONATRACK_FRONTEND_URL: ${DONATRACK_FRONTEND_URL:-http://localhost:8086}
       TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
@@ -277,7 +298,7 @@ services:
       dockerfile: Dockerfile
     container_name: donatrack-api-gateway
     restart: unless-stopped
-    profiles: ["full", "cloud", "observability"]
+    profiles: ["full", "cloud"]
     ports:
       - "8080:8080"
     environment:
@@ -302,12 +323,18 @@ services:
       dockerfile: Dockerfile
     container_name: donatrack-frontend-service
     restart: unless-stopped
-    profiles: ["full", "cloud", "observability"]
+    profiles: ["full", "cloud"]
     ports:
       - "8086:8086"
+    volumes:
+      - frontend_data:/app/data
     environment:
       API_GATEWAY_URL: http://api-gateway:8080
+      FRONTEND_PUBLIC_URL: ${FRONTEND_PUBLIC_URL:-http://localhost:8086}
       KEYCLOAK_URL: http://keycloak:8081
+      KEYCLOAK_PUBLIC_URL: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8081}
+      KEYCLOAK_ADMIN_USER: ${KEYCLOAK_ADMIN_USER:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
       MAILPIT_URL: http://mailpit:8025
     depends_on:
       - api-gateway
@@ -325,4 +352,5 @@ volumes:
   prometheus_data:
   grafana_data:
   n8n_data:
+  frontend_data:
   donaciones_uploads:

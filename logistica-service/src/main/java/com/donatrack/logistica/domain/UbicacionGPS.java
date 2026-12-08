@@ -3,6 +3,7 @@ package com.donatrack.logistica.domain;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.index.CompoundIndexes;
+import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import java.time.LocalDateTime;
 
@@ -20,6 +21,8 @@ public class UbicacionGPS {
     private double latitud;
     private double longitud;
     private double velocidadKmH;
+
+    @Indexed(name = "idx_telemetria_ttl", expireAfterSeconds = 2592000)
     private LocalDateTime timestamp;
 
     public UbicacionGPS() {

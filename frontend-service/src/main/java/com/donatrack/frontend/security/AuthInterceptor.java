@@ -59,6 +59,7 @@ public class AuthInterceptor implements HandlerInterceptor {
         return uri.equals("/") ||
                 uri.equals("/login") ||
                 uri.equals("/logout") ||
+                uri.startsWith("/oauth2/") ||
                 uri.equals("/registro") ||
                 uri.startsWith("/registro/") ||
                 uri.equals("/comprobantes") ||

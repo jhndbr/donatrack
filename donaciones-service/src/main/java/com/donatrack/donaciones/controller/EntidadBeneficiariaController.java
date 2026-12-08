@@ -60,6 +60,42 @@ public class EntidadBeneficiariaController {
     }
 
     /**
+     * Modificación de datos de entidad beneficiaria (CU-23).
+     */
+    @PutMapping("/{id}")
+    @SuppressWarnings("unchecked")
+    public ResponseEntity<EntidadBeneficiaria> modificarEntidad(@PathVariable("id") Long id,
+                                                                @RequestBody Map<String, Object> body) {
+        String razonSocial = body.get("razonSocial") != null ? String.valueOf(body.get("razonSocial")) : null;
+        String direccion = body.get("direccion") != null ? String.valueOf(body.get("direccion")) : null;
+        String telefono = body.get("telefono") != null ? String.valueOf(body.get("telefono")) : null;
+        List<String> emails = body.get("emailsRepresentantes") instanceof List<?> list
+                ? list.stream().map(String::valueOf).toList() : null;
+        return ResponseEntity.ok(entidadService.modificarEntidad(id, razonSocial, direccion, telefono, emails));
+    }
+
+    /**
+     * Actualización de canal preferido de notificaciones de entidad beneficiaria (EMAIL / SMS / WHATSAPP).
+     */
+    @PutMapping("/{id}/contacto-preferido")
+    public ResponseEntity<EntidadBeneficiaria> actualizarContactoPreferido(
+            @PathVariable("id") Long id,
+            @RequestParam(value = "canal", required = false) String canalParam,
+            @RequestParam(value = "valor", required = false) String valorParam,
+            @RequestBody(required = false) Map<String, String> body) {
+        String canalStr = canalParam;
+        String valorStr = valorParam;
+        if (body != null) {
+            if (canalStr == null) canalStr = body.getOrDefault("canal", body.get("tipo"));
+            if (valorStr == null) valorStr = body.getOrDefault("valor", body.get("contacto"));
+        }
+        com.donatrack.common.enums.CanalNotificacion canal = canalStr != null
+                ? com.donatrack.common.enums.CanalNotificacion.valueOf(canalStr.trim().toUpperCase())
+                : com.donatrack.common.enums.CanalNotificacion.EMAIL;
+        return ResponseEntity.ok(entidadService.actualizarContactoPreferido(id, canal, valorStr));
+    }
+
+    /**
      * Baja lógica de entidad beneficiaria (CU-25).
      * Invariante de negocio: Bloquea si posee donaciones activas en tránsito o asignadas.
      */

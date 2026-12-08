@@ -6,9 +6,9 @@ Proyecto: **DonaTrack** — Sistema de Gestión y Trazabilidad de Donaciones (TP
 - **Build & Runtime:** Maven multimódulo, Java 21, Spring Boot 3.2.5, Spring Cloud 2023.0.1, Lombok.
 - **Módulos:** `common-dtos`, `donaciones-service`, `logistica-service`, `incentivos-service`, `notificaciones-service`, `api-gateway`, `frontend-service`.
 - **Persistencia políglota:**
-  - Relacional (PostgreSQL/MySQL + Spring Data JPA) en `donaciones-service` e `incentivos-service`.
+  - Relacional (PostgreSQL + Spring Data JPA + Flyway) en `donaciones-service`, `incentivos-service` y `notificaciones-service`.
   - Documental NoSQL (MongoDB + Spring Data MongoDB) exclusivamente en `logistica-service`.
-- **Mensajería:** RabbitMQ para eventos asíncronos hacia `notificaciones-service`.
+- **Mensajería:** RabbitMQ para eventos asíncronos entre `donaciones-service`, `logistica-service`, `incentivos-service` y `notificaciones-service` (con DLQ).
 - **Frontend:** `frontend-service` desacoplado con Server-Side Rendering (SSR / MVC).
 
 ## Reglas de Dominio Críticas
@@ -16,7 +16,7 @@ Proyecto: **DonaTrack** — Sistema de Gestión y Trazabilidad de Donaciones (TP
 2. **Matchmaking (Patrón Strategy):** Compatibilidad semántica (Levenshtein `chi1`, ratio volumen `chi2`, tipo necesidad `chi3`) + prioridad a subatendidos (factor `alpha` y último trimestre).
 3. **Máquina de estados de Donación:** `EN_DEPOSITO -> ASIGNACION_REALIZADA -> LISTA_PARA_ENTREGAR -> EN_TRASLADO -> ENTREGADA` (ramas `ENTREGA_FALLIDA`, `VENCIDA`).
 4. **Logística:** Lotes máximos de 100 donaciones al ruteador externo y consumo asíncrono vía callback.
-5. **Diagramas:** Todo diagrama (clases, estados, secuencia, despliegue) debe generarse en **PlantUML** válido.
+5. **Diagramas:** Los diagramas en `Documentacion/DIAGRAMAS.md` se mantienen en **Mermaid** nativo (o PlantUML cuando la cátedra requiera exportación `.puml`).
 
 ## Comandos de Verificación
 - Compilar y correr tests: `./mvnw test` (o `./mvnw -pl <modulo> test` para iterar rápido).

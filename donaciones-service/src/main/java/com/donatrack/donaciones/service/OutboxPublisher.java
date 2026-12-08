@@ -63,4 +63,17 @@ public class OutboxPublisher {
             outboxEventRepository.save(evento);
         }
     }
+
+    /**
+     * Limpieza diaria de eventos PUBLISHED con más de 7 días para evitar crecimiento ilimitado de outbox_events.
+     */
+    @Scheduled(cron = "${donatrack.cron.outbox-cleanup:0 30 3 * * ?}")
+    @Transactional
+    public void limpiarEventosPublicadosAntiguos() {
+        java.time.LocalDateTime cutoff = java.time.LocalDateTime.now().minusDays(7);
+        int deleted = outboxEventRepository.deletePublishedBefore(cutoff);
+        if (deleted > 0) {
+            log.info("Outbox cleanup: eliminados {} eventos PUBLISHED anteriores a {}", deleted, cutoff);
+        }
+    }
 }

@@ -107,12 +107,12 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr th:if="${#lists.isEmpty(flotaEnVivo) and #lists.isEmpty(camiones)}">
-                        <td colspan="6" class="text-center text-muted py-4">No hay unidades con telemetría activa en este momento.</td>
+                    <tr th:if="${#lists.isEmpty(flotaEnVivo)}">
+                        <td colspan="6" class="text-center text-muted py-4">No hay ningún camión en recorrido hacia tu sede en este momento. Cuando un chofer inicie la ruta con una donación asignada a tu entidad, aparecerá aquí en tiempo real.</td>
                     </tr>
-                    <tr th:each="f, iter : ${!#lists.isEmpty(flotaEnVivo) ? flotaEnVivo : camiones}"
+                    <tr th:each="f, iter : ${flotaEnVivo}"
                         style="cursor: pointer;"
-                        th:attr="data-patente=${f['patente'] != null ? f['patente'] : 'AE789XY'},
+                        th:attr="data-patente=${f['patente'] != null ? f['patente'] : 'UNIDAD'},
                                  data-lat=${f['latitud'] != null ? f['latitud'] : (f['ubicacionActual'] != null and f['ubicacionActual']['latitud'] != null ? f['ubicacionActual']['latitud'] : '')},
                                  data-lng=${f['longitud'] != null ? f['longitud'] : (f['ubicacionActual'] != null and f['ubicacionActual']['longitud'] != null ? f['ubicacionActual']['longitud'] : '')},
                                  data-idx=${iter.index}"
@@ -122,16 +122,19 @@
                             <span th:text="${f['patente'] != null ? f['patente'] : 'AE789XY'}">AE789XY</span>
                         </td>
                         <td class="small text-muted font-monospace"
-                            th:text="${f['latitud'] != null ? (f['latitud'] + ', ' + f['longitud']) : (f['ubicacionActual'] != null and f['ubicacionActual']['latitud'] != null ? (f['ubicacionActual']['latitud'] + ', ' + f['ubicacionActual']['longitud']) : 'Capacidad: ' + (f['capacidadVolumenM3'] != null ? f['capacidadVolumenM3'] : '18') + ' m³')}">
+                            th:attr="data-live-pos=${f['patente']}"
+                            th:text="${f['latitud'] != null and f['latitud'] != 0 ? (f['latitud'] + ', ' + f['longitud']) : (f['ubicacionActual'] != null and f['ubicacionActual']['latitud'] != null ? (f['ubicacionActual']['latitud'] + ', ' + f['ubicacionActual']['longitud']) : 'Capacidad: ' + (f['capacidadVolumenM3'] != null ? f['capacidadVolumenM3'] : '18') + ' m³')}">
                             -34.6037, -58.3816
                         </td>
                         <td class="small" th:text="${(f['capacidadPesoKg'] != null ? f['capacidadPesoKg'] : '3500') + ' kg'}">3500 kg</td>
-                        <td class="small" th:text="${(f['velocidadKmh'] != null ? f['velocidadKmh'] : (f['velocidadKmH'] != null ? f['velocidadKmH'] : (f['velocidad'] != null ? f['velocidad'] : '35'))) + ' km/h'}">35 km/h</td>
+                        <td class="small" th:attr="data-live-vel=${f['patente']}"
+                            th:text="${(f['velocidadKmH'] != null ? f['velocidadKmH'] : (f['velocidadKmh'] != null ? f['velocidadKmh'] : (f['velocidad'] != null ? f['velocidad'] : '0'))) + ' km/h'}">35 km/h</td>
                         <td class="small text-muted font-monospace"
-                            th:text="${f['ultimaActualizacion'] != null ? f['ultimaActualizacion'] : (f['timestamp'] != null ? f['timestamp'] : 'Reciente')}">Reciente</td>
+                            th:attr="data-live-ts=${f['patente']}"
+                            th:text="${f['ultimoTimestamp'] != null ? #strings.substring(f['ultimoTimestamp'].toString(), 0, T(java.lang.Math).min(19, f['ultimoTimestamp'].toString().length())).replace('T', ' ') : (f['ultimaActualizacion'] != null ? f['ultimaActualizacion'] : (f['timestamp'] != null ? f['timestamp'] : 'Reciente'))}">Reciente</td>
                         <td>
                             <span class="badge-status status-EN_TRASLADO"
-                                  th:text="${f['estado'] != null ? f['estado'] : 'OPERATIVO'}">EN RUTA</span>
+                                  th:text="${f['estadoRuta'] != null ? f['estadoRuta'] : (f['estado'] != null ? f['estado'] : 'OPERATIVO')}">EN RUTA</span>
                         </td>
                     </tr>
                 </tbody>
@@ -198,64 +201,106 @@
             // 3. Icono de camión
             var camionIcon = L.divIcon({
                 className: 'custom-div-icon',
-                html: "<div style='background-color:#0f766e;color:white;padding:6px;border-radius:50%;text-align:center;width:32px;height:32px;font-size:13px;border:2px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.3);'><i class='fa-solid fa-truck'></i></div>",
+                html: "<div style='background-color:#0f766e;color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;border:2px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.3);'><i class='fa-solid fa-truck'></i></div>",
                 iconSize: [32, 32],
                 iconAnchor: [16, 16]
             });
 
-            var flota = /*[[${flotaEnVivo}]]*/ [];
-            var camionesCatalogo = /*[[${camiones}]]*/ [];
-            var rutas = /*[[${rutas}]]*/ [];
+            var polylinesByPatente = {};
+            var entidadIdActual = /*[[${entidadId}]]*/ null;
 
-            var unidadesParaMapa = (flota && flota.length > 0) ? flota : camionesCatalogo;
-            if ((!unidadesParaMapa || unidadesParaMapa.length === 0) && rutas && rutas.length > 0) {
-                unidadesParaMapa = rutas.map(function(r, idx) {
-                    return {
-                        patente: r.patenteCamion || ('UNIDAD-' + (idx + 1)),
-                        estado: r.estado || 'EN_CURSO'
-                    };
-                });
+            function extraerLatLngCamion(c) {
+                var lat = c.latitud != null ? parseFloat(c.latitud) : (c.ubicacionActual && c.ubicacionActual.latitud != null ? parseFloat(c.ubicacionActual.latitud) : null);
+                var lng = c.longitud != null ? parseFloat(c.longitud) : (c.ubicacionActual && c.ubicacionActual.longitud != null ? parseFloat(c.ubicacionActual.longitud) : null);
+                if (lat == null || lng == null || isNaN(lat) || isNaN(lng) || (lat === 0 && lng === 0)) {
+                    return null;
+                }
+                return [lat, lng];
             }
 
-            if (unidadesParaMapa && unidadesParaMapa.length > 0) {
-                unidadesParaMapa.forEach(function(c, idx) {
-                    var lat = c.latitud || (c.ubicacionActual && c.ubicacionActual.latitud);
-                    var lng = c.longitud || (c.ubicacionActual && c.ubicacionActual.longitud);
-                    if (!lat || !lng) {
-                        // Posición interpolada en ruta entre el Depósito y la Sede si el camión no reportó GPS puntual
-                        var factor = 0.55 + ((idx % 3) * 0.12);
-                        lat = depositoCoords[0] + (sedeCoords[0] - depositoCoords[0]) * factor;
-                        lng = depositoCoords[1] + (sedeCoords[1] - depositoCoords[1]) * factor;
+            function sincronizarCamionesEnMapa(lista, registrarEnBounds) {
+                var patentesVigentes = {};
+                if (Array.isArray(lista)) {
+                    lista.forEach(function(c, idx) {
+                        var coords = extraerLatLngCamion(c);
+                        if (!coords) return;
+                        var lat = coords[0], lng = coords[1];
+                        var patente = c.patente || ("Unidad #" + (idx + 1));
+                        patentesVigentes[patente] = true;
+
+                        var velVal = (c.velocidadKmH != null) ? c.velocidadKmH : (c.velocidadKmh != null ? c.velocidadKmh : (c.velocidad != null ? c.velocidad : 0));
+                        var tsRaw = c.ultimoTimestamp || c.ultimaActualizacion || (c.ubicacionActual ? c.ubicacionActual.timestamp : null);
+                        var tsTxt = tsRaw ? String(tsRaw).replace('T', ' ').substring(0, 19) : 'Reciente';
+                        var choferTxt = c.choferNombre ? ("Chofer: " + c.choferNombre + "<br>") : "";
+                        var popupHtml = "<b>Unidad " + patente + "</b><br>" + choferTxt + "Velocidad: " + Math.round(velVal) + " km/h<br><span class='small text-muted'>Actualizado: " + tsTxt + "</span>";
+
+                        if (camionesMarkersByPatente[patente]) {
+                            camionesMarkersByPatente[patente].setLatLng([lat, lng]);
+                            camionesMarkersByPatente[patente].setPopupContent(popupHtml);
+                            if (polylinesByPatente[patente]) {
+                                polylinesByPatente[patente].setLatLngs([[lat, lng], sedeCoords]);
+                            }
+                        } else {
+                            var marker = L.marker([lat, lng], { icon: camionIcon, zIndexOffset: 400 })
+                                .addTo(beneficiariaMapInstance)
+                                .bindTooltip("🚚 " + patente, { direction: 'top', offset: [0, -12] })
+                                .bindPopup(popupHtml);
+                            camionesMarkersByPatente[patente] = marker;
+                            camionesMarkersList.push(marker);
+                            polylinesByPatente[patente] = L.polyline([[lat, lng], sedeCoords], {
+                                color: '#2563eb',
+                                weight: 2,
+                                opacity: 0.45,
+                                dashArray: '4, 6'
+                            }).addTo(beneficiariaMapInstance);
+                            if (registrarEnBounds) {
+                                bounds.push([lat, lng]);
+                            }
+                        }
+
+                        var posCell = document.querySelector('[data-live-pos="' + patente + '"]');
+                        if (posCell) posCell.textContent = lat.toFixed(5) + ', ' + lng.toFixed(5);
+                        var velCell = document.querySelector('[data-live-vel="' + patente + '"]');
+                        if (velCell) velCell.textContent = Math.round(velVal) + ' km/h';
+                        var tsCell = document.querySelector('[data-live-ts="' + patente + '"]');
+                        if (tsCell && tsRaw) tsCell.textContent = tsTxt;
+                    });
+                }
+
+                // Remover del mapa cualquier vehículo cuya entrega hacia esta sede ya haya finalizado
+                Object.keys(camionesMarkersByPatente).forEach(function(pat) {
+                    if (!patentesVigentes[pat]) {
+                        beneficiariaMapInstance.removeLayer(camionesMarkersByPatente[pat]);
+                        delete camionesMarkersByPatente[pat];
+                        if (polylinesByPatente[pat]) {
+                            beneficiariaMapInstance.removeLayer(polylinesByPatente[pat]);
+                            delete polylinesByPatente[pat];
+                        }
                     }
-                    lat = parseFloat(lat);
-                    lng = parseFloat(lng);
-
-                    var patente = c.patente || ("Unidad #" + (idx + 1));
-                    var vel = (c.velocidadKmh || c.velocidadKmH || c.velocidad)
-                        ? ((c.velocidadKmh || c.velocidadKmH || c.velocidad) + " km/h")
-                        : "35 km/h";
-
-                    var marker = L.marker([lat, lng], { icon: camionIcon })
-                        .addTo(beneficiariaMapInstance)
-                        .bindTooltip("🚚 " + patente, { direction: 'top', offset: [0, -12] })
-                        .bindPopup("<b>Unidad " + patente + "</b><br>Velocidad: " + vel + "<br><span class='small text-muted'>Destino: " + sedeNombre + "</span>");
-
-                    camionesMarkersByPatente[patente] = marker;
-                    camionesMarkersList.push(marker);
-                    bounds.push([lat, lng]);
-
-                    L.polyline([[lat, lng], sedeCoords], {
-                        color: '#2563eb',
-                        weight: 2,
-                        opacity: 0.5,
-                        dashArray: '4, 6'
-                    }).addTo(beneficiariaMapInstance);
                 });
+                camionesMarkersList = Object.values(camionesMarkersByPatente);
             }
+
+            // Solo los camiones con ruta EN_CURSO asignados a entregas activas de esta entidad
+            var flota = /*[[${flotaEnVivo}]]*/ [];
+            sincronizarCamionesEnMapa(flota, true);
 
             if (bounds.length > 1) {
                 beneficiariaMapInstance.fitBounds(bounds, { padding: [45, 45], maxZoom: 14 });
             }
+
+            // Sincronización en vivo cada 5 segundos (filtrada en servidor solo a camiones EN_CURSO hacia esta sede)
+            var pollUrl = '/api/tracking/flota-en-vivo' + (entidadIdActual != null ? ('?entidadId=' + encodeURIComponent(entidadIdActual)) : '');
+            setInterval(function() {
+                fetch(pollUrl, { credentials: 'same-origin' })
+                    .then(function(r) { return r.ok ? r.json() : null; })
+                    .then(function(data) {
+                        if (Array.isArray(data)) {
+                            sincronizarCamionesEnMapa(data, false);
+                        }
+                    })
+                    .catch(function() {});
+            }, 5000);
         });
 
         function enfocarCamionPorFila(rowEl) {

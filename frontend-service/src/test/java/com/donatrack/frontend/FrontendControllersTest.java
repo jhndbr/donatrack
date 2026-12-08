@@ -704,39 +704,46 @@ class FrontendControllersTest {
     }
 
     @Test
-    @DisplayName("GET /registro redirige a /donante/nueva-donacion cuando el donante ya está logueado, y POST /donante/donar registra la donación")
+    @DisplayName("Según enunciado, Donante no registra donaciones directamente: /registro, /donante/nueva-donacion y POST /donante/donar redirigen a /donante; /donante/tracking muestra el mapa en vivo")
     void testDonanteLogueadoNuevaDonacionYDonar() throws Exception {
         UserSession donanteSession = new UserSession("donante_juan", "Juan Pérez", "juan.donante@example.com", "ROLE_DONANTE");
         donanteSession.setDonanteId(1L);
 
-        when(apiClientService.listarDonantes()).thenReturn(List.of(Map.of("id", 1L, "nombreCompleto", "Juan Pérez")));
         when(apiClientService.obtenerDonante(1L)).thenReturn(Map.of("id", 1L, "nombreCompleto", "Juan Pérez"));
-        when(apiClientService.listarEntidades()).thenReturn(List.of(Map.of("id", 2L, "razonSocial", "Comedor Sol")));
-        when(apiClientService.crearDonacionSegmentada(eq(1L), any(), eq(2L))).thenReturn(true);
+        when(apiClientService.listarDonaciones(null, 1L)).thenReturn(List.of(
+                Map.of("id", 10L, "subcategoria", "Arroz", "cantidad", 15, "unidadMedida", "KG", "estado", "EN_TRASLADO")
+        ));
+        when(apiClientService.obtenerFlotaEnVivo()).thenReturn(List.of(
+                Map.of("patente", "AF123CD", "latitud", -34.6037, "longitud", -58.3816, "velocidadKmh", 35.0)
+        ));
 
         mockMvc.perform(get("/registro")
                         .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, donanteSession))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/donante/nueva-donacion"));
+                .andExpect(redirectedUrl("/donante"));
 
         mockMvc.perform(get("/donante/nueva-donacion")
                         .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, donanteSession))
-                .andExpect(status().isOk())
-                .andExpect(view().name("donante/nueva_donacion"))
-                .andExpect(model().attributeExists("donanteId", "entidades"));
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/donante"))
+                .andExpect(flash().attributeExists("mensajeInfo"));
 
         mockMvc.perform(post("/donante/donar")
-                        .param("donanteId", "1")
-                        .param("entidadId", "2")
                         .param("categoria", "Alimentos")
                         .param("subcategoria", "Arroz")
-                        .param("descripcion", "Arroz largo fino")
                         .param("cantidad", "15")
                         .param("unidadMedida", "KG")
                         .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, donanteSession))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/donante/donaciones"))
-                .andExpect(flash().attributeExists("mensajeExito"));
+                .andExpect(redirectedUrl("/donante"))
+                .andExpect(flash().attributeExists("mensajeInfo"));
+
+        mockMvc.perform(get("/donante/tracking")
+                        .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, donanteSession))
+                .andExpect(status().isOk())
+                .andExpect(view().name("donante/tracking"))
+                .andExpect(model().attributeExists("flotaEnVivo"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("donanteTrackingMap")));
     }
 
     @Test
@@ -1021,6 +1028,245 @@ class FrontendControllersTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/beneficiaria?entidadId=5"))
                 .andExpect(flash().attributeExists("mensajeError"));
+    }
+
+    @Test
+    @DisplayName("Donante y Beneficiaria pueden elegir canal preferido de notificaciones (EMAIL, SMS, WHATSAPP)")
+    void testSelectorCanalNotificacionesDonanteYBeneficiaria() throws Exception {
+        UserSession donanteSession = new UserSession("juan", "Juan Pérez", "juan@test.com", "ROLE_DONANTE");
+        donanteSession.setDonanteId(1L);
+        when(apiClientService.actualizarContactoPreferidoDonante(1L, "WHATSAPP", "+5491155551234")).thenReturn(true);
+
+        mockMvc.perform(post("/donante/notificaciones/canal-preferido")
+                        .param("canal", "WHATSAPP")
+                        .param("contacto", "+5491155551234")
+                        .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, donanteSession))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/donante/notificaciones"))
+                .andExpect(flash().attributeExists("mensajeExito"));
+
+        // SMS sin teléfono debe ser rechazado con mensajeError
+        mockMvc.perform(post("/donante/notificaciones/canal-preferido")
+                        .param("canal", "SMS")
+                        .param("contacto", "")
+                        .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, donanteSession))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/donante/notificaciones"))
+                .andExpect(flash().attributeExists("mensajeError"));
+
+        UserSession benefSession = new UserSession("comedor", "Comedor Esperanza", "esperanza@comedor.org", "ROLE_BENEFICIARIA");
+        benefSession.setEntidadId(5L);
+        when(apiClientService.actualizarContactoPreferidoEntidad(5L, "SMS", "+5491144443333")).thenReturn(true);
+
+        mockMvc.perform(post("/beneficiaria/notificaciones/canal-preferido")
+                        .param("canal", "SMS")
+                        .param("contacto", "+5491144443333")
+                        .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, benefSession))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/beneficiaria/notificaciones"))
+                .andExpect(flash().attributeExists("mensajeExito"));
+    }
+
+    @Test
+    @DisplayName("Admin puede registrar un chofer independiente, verlo en nómina, loguearlo y revocarlo")
+    void testRegistroYRevocacionChoferIndependienteDesdeAdmin() throws Exception {
+        UserSession adminSession = new UserSession("admin", "Administrador Central", "admin@donatrack.org", "ROLE_ADMIN");
+        when(apiClientService.listarCamiones()).thenReturn(List.of(
+                Map.of("id", "CAM-1", "patente", "AF123CD", "marcaModelo", "Mercedes-Benz Accelo",
+                        "capacidadVolumenM3", 18.5, "alturaM", 3.2, "capacidadPesoKg", 3500.0,
+                        "activo", true, "choferNombre", "Carlos Gómez", "choferUsuario", "chofer@donatrack.org")
+        ));
+        when(apiClientService.actualizarCamion(eq("CAM-1"), any())).thenReturn(true);
+
+        // 1. Registrar chofer independiente y asignarlo a un camión existente
+        mockMvc.perform(post("/admin/choferes")
+                        .param("choferNombre", "Laura Conductora")
+                        .param("choferUsuario", "laura.chofer@donatrack.org")
+                        .param("choferPassword", "segura2026")
+                        .param("camionId", "CAM-1")
+                        .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, adminSession))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/camiones"))
+                .andExpect(flash().attributeExists("mensajeExito"));
+
+        // 2. Verificar que aparece en GET /admin/camiones con subnav activa
+        mockMvc.perform(get("/admin/camiones")
+                        .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, adminSession))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/camiones"))
+                .andExpect(model().attributeExists("choferes"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("laura.chofer@donatrack.org")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("aria-current=\"page\"")));
+
+        // 3. El nuevo chofer puede iniciar sesión y es redirigido a /chofer
+        mockMvc.perform(post("/login")
+                        .param("username", "laura.chofer@donatrack.org")
+                        .param("password", "segura2026"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/chofer"));
+
+        // 3.1 Admin puede asignar chofer en 1 clic a un camión existente
+        mockMvc.perform(post("/admin/camiones/CAM-1/asignar-chofer")
+                        .param("choferUsuario", "laura.chofer@donatrack.org")
+                        .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, adminSession))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/camiones"))
+                .andExpect(flash().attributeExists("mensajeExito"));
+
+        // 3.2 Admin puede cambiar la contraseña del chofer y el chofer ingresa con la nueva clave
+        mockMvc.perform(post("/admin/choferes/password")
+                        .param("usuario", "laura.chofer@donatrack.org")
+                        .param("nuevaPassword", "nuevaClave2026")
+                        .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, adminSession))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/camiones"))
+                .andExpect(flash().attributeExists("mensajeExito"))
+                .andExpect(flash().attributeExists("credencialesCopia"));
+
+        mockMvc.perform(post("/login")
+                        .param("username", "laura.chofer@donatrack.org")
+                        .param("password", "nuevaClave2026"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/chofer"));
+
+        // 4. Revocar la cuenta de chofer creada
+        mockMvc.perform(post("/admin/choferes/eliminar")
+                        .param("usuario", "laura.chofer@donatrack.org")
+                        .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, adminSession))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/camiones"))
+                .andExpect(flash().attributeExists("mensajeExito"));
+    }
+
+    @Test
+    @DisplayName("GET /api/tracking/flota-en-vivo aplica visibilidad estricta por rol (Admin todos, Beneficiaria y Donante solo EN_CURSO propio)")
+    void testApiTrackingFlotaEnVivo() throws Exception {
+        // 1. Anónimo redirigido a login
+        mockMvc.perform(get("/api/tracking/flota-en-vivo"))
+                .andExpect(status().is3xxRedirection());
+
+        List<Map<String, Object>> todaLaFlota = List.of(
+                Map.of("idCamion", "CAM-1", "patente", "AF123CD", "choferNombre", "Carlos Gómez", "latitud", -34.6037, "longitud", -58.3816, "velocidadKmH", 32.0),
+                Map.of("idCamion", "CAM-2", "patente", "AE789XY", "choferNombre", "Martín Rodríguez", "latitud", -34.5985, "longitud", -58.4201, "velocidadKmH", 0.0),
+                Map.of("idCamion", "CAM-3", "patente", "AG456KL", "choferNombre", "Roberto Díaz", "latitud", -34.6396, "longitud", -58.3693, "velocidadKmH", 25.0)
+        );
+        when(apiClientService.obtenerFlotaEnVivo()).thenReturn(todaLaFlota);
+
+        // Ruta 1: EN_CURSO hacia Entidad 1 llevando Donación 10 (de Donante 1) -> AF123CD
+        // Ruta 2: PLANIFICADA (no iniciada) hacia Entidad 1 llevando Donación 12 (de Donante 1) -> AE789XY
+        // Ruta 3: EN_CURSO hacia Entidad 2 llevando Donación 20 (de Donante 2) -> AG456KL
+        when(apiClientService.listarRutas()).thenReturn(List.of(
+                Map.of("id", "R-1", "estado", "EN_CURSO", "idCamion", "CAM-1", "patenteCamion", "AF123CD",
+                        "paradas", List.of(Map.of("idDonacion", 10L, "idEntidadBeneficiaria", 1L, "estadoParada", "EN_TRASLADO", "completada", false))),
+                Map.of("id", "R-2", "estado", "PLANIFICADA", "idCamion", "CAM-2", "patenteCamion", "AE789XY",
+                        "paradas", List.of(Map.of("idDonacion", 12L, "idEntidadBeneficiaria", 1L, "estadoParada", "PENDIENTE", "completada", false))),
+                Map.of("id", "R-3", "estado", "EN_CURSO", "idCamion", "CAM-3", "patenteCamion", "AG456KL",
+                        "paradas", List.of(Map.of("idDonacion", 20L, "idEntidadBeneficiaria", 2L, "estadoParada", "EN_TRASLADO", "completada", false)))
+        ));
+        when(apiClientService.listarDonaciones(null)).thenReturn(List.of(
+                Map.of("id", 10L, "estado", "EN_TRASLADO", "entidadAsignada", Map.of("id", 1L)),
+                Map.of("id", 12L, "estado", "LISTA_PARA_ENTREGAR", "entidadAsignada", Map.of("id", 1L)),
+                Map.of("id", 20L, "estado", "EN_TRASLADO", "entidadAsignada", Map.of("id", 2L))
+        ));
+        when(apiClientService.listarDonaciones(null, 1L)).thenReturn(List.of(
+                Map.of("id", 10L, "estado", "EN_TRASLADO"),
+                Map.of("id", 12L, "estado", "LISTA_PARA_ENTREGAR")
+        ));
+        when(apiClientService.listarDonaciones(null, 99L)).thenReturn(List.of(
+                Map.of("id", 99L, "estado", "EN_DEPOSITO")
+        ));
+
+        // 2. ADMIN ve TODOS los camiones (3)
+        UserSession adminSession = new UserSession("admin", "Admin", "admin@donatrack.org", "ROLE_ADMIN");
+        mockMvc.perform(get("/api/tracking/flota-en-vivo")
+                        .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, adminSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3));
+
+        // 3. BENEFICIARIA (entidad 1) ve SOLO AF123CD (ruta EN_CURSO hacia ella), ignora PLANIFICADA, otra entidad e intento IDOR (?entidadId=2)
+        UserSession benefSession = new UserSession("comedor", "Comedor Esperanza", "esperanza@comedor.org", "ROLE_BENEFICIARIA");
+        benefSession.setEntidadId(1L);
+        mockMvc.perform(get("/api/tracking/flota-en-vivo")
+                        .param("entidadId", "2")
+                        .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, benefSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].patente").value("AF123CD"));
+
+        // 4. DONANTE 1 ve SOLO AF123CD (lleva su donación 10 en ruta EN_CURSO)
+        UserSession donanteSession = new UserSession("juan", "Juan Pérez", "juan.donante@example.com", "ROLE_DONANTE");
+        donanteSession.setDonanteId(1L);
+        mockMvc.perform(get("/api/tracking/flota-en-vivo")
+                        .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, donanteSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].patente").value("AF123CD"));
+
+        // 5. DONANTE 99 sin donaciones EN_TRASLADO ve lista vacía (0 camiones)
+        UserSession donanteSinTraslado = new UserSession("otro", "Otro Donante", "otro@example.com", "ROLE_DONANTE");
+        donanteSinTraslado.setDonanteId(99L);
+        mockMvc.perform(get("/api/tracking/flota-en-vivo")
+                        .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, donanteSinTraslado))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    @DisplayName("SSO OIDC (/oauth2/login) y preferencias de notificaciones del donante (NINGUNO + prueba)")
+    void testSsoYPreferenciasNotificacionDonante() throws Exception {
+        // 1. /oauth2/login redirige al endpoint de autorización OIDC de Keycloak con state
+        mockMvc.perform(get("/oauth2/login"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", org.hamcrest.Matchers.containsString("/realms/donatrack/protocol/openid-connect/auth")))
+                .andExpect(header().string("Location", org.hamcrest.Matchers.containsString("state=")));
+
+        // 2. Donante puede elegir modo 'Solo en el portal' (NINGUNO) sin teléfono obligatorio
+        UserSession donanteSession = new UserSession("juan", "Juan Pérez", "juan.donante@example.com", "ROLE_DONANTE");
+        donanteSession.setDonanteId(1L);
+        when(apiClientService.actualizarContactoPreferidoDonante(1L, "NINGUNO", null)).thenReturn(true);
+
+        mockMvc.perform(post("/donante/notificaciones/canal-preferido")
+                        .param("canal", "NINGUNO")
+                        .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, donanteSession))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/donante/notificaciones"))
+                .andExpect(flash().attributeExists("mensajeExito"));
+
+        // 3. Donante puede enviar una notificación de prueba a su canal configurado
+        when(apiClientService.obtenerDonante(1L)).thenReturn(Map.of(
+                "id", 1L,
+                "emailPrincipal", "juan.donante@example.com",
+                "medioContactoPredeterminado", Map.of("tipo", "EMAIL", "valor", "juan.donante@example.com")
+        ));
+        when(apiClientService.enviarNotificacionPrueba(eq("EMAIL"), eq("juan.donante@example.com"), anyString(), anyString()))
+                .thenReturn(true);
+
+        mockMvc.perform(post("/donante/notificaciones/probar")
+                        .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, donanteSession))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/donante/notificaciones"))
+                .andExpect(flash().attributeExists("mensajeExito"));
+
+        // 4. Pantalla propia de onboarding SSO (/registro/completar-sso) permite completar alta como Donante sin DNI ni dirección, o como Entidad Beneficiaria
+        var pendingProfile = new com.donatrack.frontend.security.AuthService.SsoProfile(
+                "nuevo.google@gmail.com", "Lucía", "Gómez", "Lucía Gómez", "jwt-token-google"
+        );
+        mockMvc.perform(get("/registro/completar-sso")
+                        .sessionAttr("donatrack_pending_sso_profile", pendingProfile))
+                .andExpect(status().isOk())
+                .andExpect(view().name("completar-sso"))
+                .andExpect(model().attributeExists("ssoProfile"));
+
+        when(apiClientService.crearDonanteHumana(any())).thenReturn(Map.of("id", 88L, "nombreCompleto", "Lucía Gómez"));
+        mockMvc.perform(post("/registro/completar-sso")
+                        .param("tipoPerfil", "DONANTE")
+                        .param("nombre", "Lucía")
+                        .param("apellido", "Gómez")
+                        .param("medioPreferido", "EMAIL")
+                        .sessionAttr("donatrack_pending_sso_profile", pendingProfile))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/donante"))
+                .andExpect(flash().attributeExists("mensajeExito"));
     }
 }
 

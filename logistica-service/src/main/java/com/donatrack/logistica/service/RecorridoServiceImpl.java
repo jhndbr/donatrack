@@ -92,7 +92,8 @@ public class RecorridoServiceImpl implements RecorridoService {
         }
 
         // Emitir evento asíncrono hacia RabbitMQ con link de mapa interactivo
-        String linkSeguimiento = "http://localhost:8086/donante/tracking";
+        String baseUrl = System.getenv().getOrDefault("DONATRACK_FRONTEND_BASE_URL", "http://localhost:8086");
+        String linkSeguimiento = baseUrl + "/donante/tracking";
         RutaIniciadaEvent evento = new RutaIniciadaEvent(
                 ruta.getId(),
                 ruta.getPatenteCamion(),

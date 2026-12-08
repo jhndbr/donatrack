@@ -1,153 +1,846 @@
 <!DOCTYPE html>
 <html lang="es" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: layout(~{::title}, ~{::content})}">
 <head>
-    <title>Gestión de Flota - DonaTrack Admin</title>
+    <title>Flota y Choferes — DonaTrack Admin</title>
 </head>
 <body>
 <div th:fragment="content">
+    <style>
+        /* Tabs accesibles (indicador por borde en ::after, sin shift de dimensiones) */
+        .fleet-tablist {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            overflow-x: auto;
+            border-bottom: 1px solid var(--color-border);
+            margin-bottom: 1.25rem;
+            scrollbar-width: thin;
+        }
+        .fleet-tab {
+            position: relative;
+            flex: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            min-block-size: 44px;
+            padding: 0.65rem 1.1rem;
+            background: transparent;
+            border: 0;
+            color: var(--color-text-secondary);
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .fleet-tab:hover {
+            color: var(--color-text);
+        }
+        .fleet-tab[aria-selected="true"] {
+            color: var(--color-primary);
+        }
+        .fleet-tab[aria-selected="true"]::after {
+            content: "";
+            position: absolute;
+            inset: auto 0 0;
+            border-block-end: 3px solid var(--color-primary);
+        }
+        .fleet-tab-count {
+            font-size: 0.75rem;
+            padding: 0.1rem 0.45rem;
+            border-radius: 999px;
+            background-color: var(--color-surface-muted);
+            color: var(--color-text-secondary);
+            border: 1px solid var(--color-border);
+            font-variant-numeric: tabular-nums;
+        }
+        .fleet-tab[aria-selected="true"] .fleet-tab-count {
+            background-color: var(--color-primary-subtle);
+            color: var(--color-primary);
+            border-color: var(--color-primary-border);
+        }
+
+        /* Diálogos modales nativos (<dialog>) */
+        dialog.dt-dialog {
+            padding: 0;
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-lg);
+            background-color: var(--color-surface);
+            color: var(--color-text);
+            inline-size: min(32rem, calc(100dvw - 2rem));
+            max-block-size: calc(100dvh - 2rem);
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+        }
+        dialog.dt-dialog:modal {
+            overscroll-behavior: contain;
+        }
+        dialog.dt-dialog::backdrop {
+            background-color: rgba(15, 23, 42, 0.48);
+            overflow: hidden;
+            overscroll-behavior: contain;
+        }
+        .dt-dialog-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid var(--color-border);
+        }
+        .dt-dialog-header h1 {
+            font-size: 1.05rem;
+            font-weight: 600;
+            margin: 0;
+        }
+        .dt-dialog-body {
+            padding: 1.25rem;
+            overflow-y: auto;
+        }
+        .dt-dialog-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.5rem;
+            padding: 0.85rem 1.25rem;
+            border-top: 1px solid var(--color-border);
+            background-color: var(--color-bg);
+        }
+
+        /* Fila de asignación rápida inline */
+        .inline-assign-form {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            min-inline-size: 230px;
+            max-inline-size: 310px;
+        }
+        .inline-assign-form .form-select-sm {
+            font-size: 0.8125rem;
+            padding-block: 0.25rem;
+        }
+        .filter-pill {
+            border: 1px solid var(--color-border-strong);
+            background: var(--color-surface);
+            color: var(--color-text-secondary);
+            border-radius: 999px;
+            padding: 0.25rem 0.7rem;
+            font-size: 0.78rem;
+            font-weight: 500;
+            cursor: pointer;
+        }
+        .filter-pill[aria-pressed="true"] {
+            background: var(--color-primary-subtle);
+            color: var(--color-primary);
+            border-color: var(--color-primary);
+            font-weight: 600;
+        }
+        @media (forced-colors: active) {
+            .fleet-tab[aria-selected="true"]::after {
+                border-block-end: 3px solid Highlight;
+            }
+            dialog.dt-dialog {
+                border: 2px solid CanvasText;
+            }
+        }
+    </style>
+
+    <nav class="breadcrumb-nav" aria-label="Ruta de navegación">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="/admin">Administración</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Flota y Choferes</li>
+        </ol>
+    </nav>
+
     <div class="page-header">
         <div>
-            <h1>Gestión de Flota de Camiones</h1>
-            <p class="page-subtitle">Administración de unidades logísticas, dimensiones y capacidades operativas.</p>
+            <h1>Gestión de Flota y Choferes</h1>
+            <p class="page-subtitle">Alta rápida de conductores, asignación en un clic a unidades y control de flota.</p>
         </div>
-        <a href="/admin" class="btn btn-outline-secondary btn-sm">
-            <i class="fa-solid fa-arrow-left me-1"></i>Volver al panel
-        </a>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-dt-primary btn-sm" onclick="abrirDialogo('dialogNuevoChofer')">
+                <i class="fa-solid fa-user-plus me-1" aria-hidden="true"></i>Nuevo chofer
+            </button>
+            <button type="button" class="btn btn-dt-secondary btn-sm" onclick="abrirDialogo('dialogNuevoCamion')">
+                <i class="fa-solid fa-truck me-1" aria-hidden="true"></i>Nuevo camión
+            </button>
+        </div>
     </div>
 
-    <!-- Alertas -->
-    <div th:if="${mensajeExito}" class="alert alert-success alert-dismissible fade show mb-4" role="alert">
-        <i class="fa-solid fa-circle-check me-2"></i><span th:text="${mensajeExito}">Éxito</span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <!-- Alertas con botón de copia rápida de credenciales -->
+    <div th:if="${mensajeExito}" class="alert alert-success alert-dismissible fade show mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2 pe-5" role="status">
+        <div>
+            <i class="fa-solid fa-circle-check me-2" aria-hidden="true"></i>
+            <span th:text="${mensajeExito}">Éxito</span>
+        </div>
+        <button th:if="${credencialesCopia != null}"
+                type="button"
+                class="btn btn-sm btn-outline-success"
+                th:attr="data-copy=${credencialesCopia}"
+                onclick="copiarTexto(this, 'Credenciales copiadas')">
+            <i class="fa-regular fa-copy me-1" aria-hidden="true"></i>Copiar credenciales
+        </button>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar aviso"></button>
     </div>
     <div th:if="${mensajeError}" class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
-        <i class="fa-solid fa-circle-exclamation me-2"></i><span th:text="${mensajeError}">Error</span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <i class="fa-solid fa-circle-exclamation me-2" aria-hidden="true"></i><span th:text="${mensajeError}">Error</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar error"></button>
     </div>
 
-    <div class="row g-4">
-        <!-- Formulario Alta Camión y Chofer -->
-        <div class="col-lg-4">
-            <div class="card p-4">
-                <h6 class="fw-bold text-dark mb-1">Registrar nueva unidad y chofer</h6>
-                <p class="small text-muted mb-3">Al registrar un camión se genera automáticamente el usuario y contraseña del chofer para ingresar al portal <code>/chofer</code>.</p>
-                <form action="/admin/camiones" method="post">
-                    <div class="mb-2">
-                        <label class="form-label">Patente / Dominio</label>
-                        <input type="text" name="patente" class="form-control" placeholder="Ej. AE789XY" required>
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label">Marca y modelo</label>
-                        <input type="text" name="marcaModelo" class="form-control" placeholder="Ej. Mercedes-Benz Sprinter 416">
-                    </div>
-                    <div class="row g-2 mb-2">
-                        <div class="col-4">
-                            <label class="form-label small">Volumen (m³)</label>
-                            <input type="number" step="0.1" name="capacidadVolumenM3" class="form-control" placeholder="20.0" required>
-                        </div>
-                        <div class="col-4">
-                            <label class="form-label small">Altura (m)</label>
-                            <input type="number" step="0.1" name="alturaM" class="form-control" placeholder="3.0" required>
-                        </div>
-                        <div class="col-4">
-                            <label class="form-label small">Carga (kg)</label>
-                            <input type="number" step="10" name="capacidadPesoKg" class="form-control" placeholder="3500" required>
-                        </div>
-                    </div>
-                    <hr class="my-3">
-                    <div class="small fw-semibold text-dark mb-2"><i class="fa-solid fa-id-card me-1 text-primary"></i>Cuenta del Chofer</div>
-                    <div class="mb-2">
-                        <label class="form-label small">Nombre completo del chofer</label>
-                        <input type="text" name="choferNombre" class="form-control" placeholder="Ej. Roberto Díaz">
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label small">Usuario / Email (opcional)</label>
-                        <input type="text" name="choferUsuario" class="form-control" placeholder="Auto: chofer.<patente>@donatrack.org">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small">Contraseña inicial (opcional)</label>
-                        <input type="password" name="choferPassword" class="form-control" placeholder="Por defecto: chofer123">
-                    </div>
-                    <button type="submit" class="btn btn-dt-primary w-100">
-                        Guardar camión y crear chofer
-                    </button>
-                </form>
+    <!-- KPIs compactos -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card">
+                <div class="kpi-label">Camiones activos</div>
+                <div class="kpi-value">
+                    <span th:text="${camionesActivos != null ? camionesActivos : 0}">0</span>
+                    <span class="fs-6 fw-normal text-muted" th:text="'/ ' + ${#lists.size(camiones)}">/ 0</span>
+                </div>
+                <div class="kpi-meta">Unidades operativas</div>
             </div>
         </div>
-
-        <!-- Lista de Camiones Existentes -->
-        <div class="col-lg-8">
-            <div class="card">
-                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-                    <h6 class="fw-bold text-dark mb-0">Unidades registradas</h6>
-                    <span class="badge bg-light text-secondary border" th:text="${#lists.size(camiones) + ' vehículos'}">0 vehículos</span>
-                </div>
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
-                        <thead>
-                            <tr>
-                                <th class="ps-4">Patente / Modelo</th>
-                                <th>Chofer asignado</th>
-                                <th>Capacidades</th>
-                                <th>Estado</th>
-                                <th class="text-end pe-4">Acción</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr th:if="${#lists.isEmpty(camiones)}">
-                                <td colspan="5" class="text-center py-4 text-muted">No hay camiones registrados en la flota.</td>
-                            </tr>
-                            <tr th:each="c : ${camiones}">
-                                <td class="ps-4">
-                                    <div class="font-monospace fw-bold text-dark" th:text="${c['patente']}">AE789XY</div>
-                                    <small class="text-muted" th:text="${c['marcaModelo'] != null ? c['marcaModelo'] : 'Unidad Utilitaria'}">Mercedes-Benz</small>
-                                </td>
-                                <td>
-                                    <div class="small fw-medium text-dark" th:text="${c['choferNombre'] != null ? c['choferNombre'] : 'Chofer Flota'}">Chofer</div>
-                                    <small class="text-muted font-monospace" th:text="${c['choferUsuario'] != null ? c['choferUsuario'] : 'chofer@donatrack.org'}">chofer@donatrack.org</small>
-                                </td>
-                                <td class="small">
-                                    <span th:text="${c['capacidadVolumenM3'] + ' m³'}">20.0 m³</span> ·
-                                    <span th:text="${c['alturaM'] + ' m'}">3.0 m</span> ·
-                                    <span th:text="${c['capacidadPesoKg'] + ' kg'}">3500 kg</span>
-                                </td>
-                                <td>
-                                    <span th:if="${c['activo'] == null or c['activo'] == true}" class="badge bg-success-subtle text-success border border-success-subtle">Activo</span>
-                                    <span th:if="${c['activo'] == false}" class="badge bg-danger-subtle text-danger border border-danger-subtle" th:title="${c['motivoBaja']}">Inactivo</span>
-                                </td>
-                                <td class="text-end pe-4">
-                                    <div class="d-inline-flex gap-1">
-                                        <form th:action="@{'/admin/camiones/' + ${c['id'] != null ? c['id'] : c['patente']} + '/actualizar'}" method="post" class="d-inline">
-                                            <input type="hidden" name="patente" th:value="${c['patente']}">
-                                            <input type="hidden" name="marcaModelo" th:value="${c['marcaModelo']}">
-                                            <input type="hidden" name="capacidadVolumenM3" th:value="${c['capacidadVolumenM3']}">
-                                            <input type="hidden" name="alturaM" th:value="${c['alturaM']}">
-                                            <input type="hidden" name="capacidadPesoKg" th:value="${c['capacidadPesoKg']}">
-                                            <input type="hidden" name="choferNombre" th:value="${c['choferNombre']}">
-                                            <input type="hidden" name="choferUsuario" th:value="${c['choferUsuario']}">
-                                            <input type="hidden" name="activo" th:value="${c['activo'] != null and !c['activo'] ? 'true' : 'false'}">
-                                            <button type="submit"
-                                                    th:class="${c['activo'] != null and !c['activo'] ? 'btn btn-sm btn-outline-success' : 'btn btn-sm btn-outline-secondary'}"
-                                                    th:text="${c['activo'] != null and !c['activo'] ? 'Reactivar' : 'Desactivar'}"
-                                                    title="Cambiar estado de disponibilidad">
-                                                Alternar estado
-                                            </button>
-                                        </form>
-                                        <form th:if="${c['activo'] == null or c['activo'] == true}" th:action="@{'/admin/camiones/' + ${c['id'] != null ? c['id'] : c['patente']} + '/baja'}" method="post" class="d-inline"
-                                              onsubmit="return confirm('¿Confirma que desea dar de baja esta unidad vehicular?');">
-                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Dar de baja camión">
-                                                Dar de baja
-                                            </button>
-                                        </form>
-                                    </div>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card">
+                <div class="kpi-label">Unidades sin chofer</div>
+                <div class="kpi-value"
+                     th:classappend="${camionesSinChofer != null and camionesSinChofer > 0} ? ' text-warning-emphasis' : ' text-success'"
+                     th:text="${camionesSinChofer != null ? camionesSinChofer : 0}">0</div>
+                <div class="kpi-meta" th:text="${camionesSinChofer != null and camionesSinChofer > 0} ? 'Pendientes de asignación' : 'Toda la flota cubierta'">Pendientes</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card">
+                <div class="kpi-label">Choferes habilitados</div>
+                <div class="kpi-value" th:text="${#lists.size(choferes)}">0</div>
+                <div class="kpi-meta">Cuentas con acceso a /chofer</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card">
+                <div class="kpi-label">Choferes disponibles</div>
+                <div class="kpi-value" th:text="${choferesSinCamion != null ? choferesSinCamion : 0}">0</div>
+                <div class="kpi-meta">Sin camión asignado aún</div>
             </div>
         </div>
     </div>
+
+    <!-- Tabs principales: Flota de Camiones | Nómina de Choferes -->
+    <div class="fleet-tablist" role="tablist" aria-label="Vistas de flota y choferes">
+        <button type="button"
+                role="tab"
+                id="tab-camiones"
+                class="fleet-tab"
+                data-panel="panel-camiones"
+                th:attr="aria-selected=${activeTab != 'choferes' ? 'true' : 'false'}, tabindex=${activeTab != 'choferes' ? '0' : '-1'}">
+            <i class="fa-solid fa-truck" aria-hidden="true"></i>
+            <span>Flota de camiones</span>
+            <span class="fleet-tab-count" th:text="${#lists.size(camiones)}">0</span>
+        </button>
+        <button type="button"
+                role="tab"
+                id="tab-choferes"
+                class="fleet-tab"
+                data-panel="panel-choferes"
+                th:attr="aria-selected=${activeTab == 'choferes' ? 'true' : 'false'}, tabindex=${activeTab == 'choferes' ? '0' : '-1'}">
+            <i class="fa-solid fa-id-card" aria-hidden="true"></i>
+            <span>Nómina de choferes</span>
+            <span class="fleet-tab-count" th:text="${#lists.size(choferes)}">0</span>
+        </button>
+    </div>
+
+    <!-- Panel 1: Flota de Camiones (100% ancho) -->
+    <div id="panel-camiones"
+         role="tabpanel"
+         aria-labelledby="tab-camiones"
+         th:attr="hidden=${activeTab == 'choferes' ? 'until-found' : null}">
+        <div class="card">
+            <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <label for="buscarCamion" class="visually-hidden">Buscar camión</label>
+                    <div class="input-group input-group-sm" style="width: 240px;">
+                        <span class="input-group-text"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></span>
+                        <input type="search" id="buscarCamion" class="form-control" placeholder="Buscar patente, modelo o chofer...">
+                    </div>
+                    <div class="d-flex flex-wrap gap-1" role="group" aria-label="Filtrar unidades">
+                        <button type="button" class="filter-pill" data-camion-filter="all" aria-pressed="true">Todos</button>
+                        <button type="button" class="filter-pill" data-camion-filter="active" aria-pressed="false">Activos</button>
+                        <button type="button" class="filter-pill" data-camion-filter="unassigned" aria-pressed="false">Sin chofer</button>
+                        <button type="button" class="filter-pill" data-camion-filter="inactive" aria-pressed="false">Inactivos</button>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="abrirDialogo('dialogNuevoCamion')">
+                    <i class="fa-solid fa-plus me-1" aria-hidden="true"></i>Agregar unidad
+                </button>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="tablaCamiones">
+                    <caption class="visually-hidden">Unidades vehiculares registradas en la flota y asignación directa de chofer</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col" class="ps-4">Patente / Modelo</th>
+                            <th scope="col">Capacidades</th>
+                            <th scope="col">Chofer asignado</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col" class="text-end pe-4">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:if="${#lists.isEmpty(camiones)}">
+                            <td colspan="5" class="text-center py-5 text-muted">
+                                No hay camiones registrados en la flota. Hacé clic en <strong>Nuevo camión</strong> para cargar el primero.
+                            </td>
+                        </tr>
+                        <tr th:each="c : ${camiones}"
+                            th:attr="data-activo=${c['activo'] == null or c['activo'] == true ? 'true' : 'false'},
+                                     data-sin-chofer=${c['choferUsuario'] == null or #strings.isEmpty(c['choferUsuario']) ? 'true' : 'false'},
+                                     data-search=${(#strings.toLowerCase(c['patente'] != null ? c['patente'] : '')) + ' ' + (#strings.toLowerCase(c['marcaModelo'] != null ? c['marcaModelo'] : '')) + ' ' + (#strings.toLowerCase(c['choferNombre'] != null ? c['choferNombre'] : '')) + ' ' + (#strings.toLowerCase(c['choferUsuario'] != null ? c['choferUsuario'] : ''))}">
+                            <td class="ps-4">
+                                <div class="font-monospace fw-bold text-dark" th:text="${c['patente']}">AE789XY</div>
+                                <small class="text-muted" th:text="${c['marcaModelo'] != null ? c['marcaModelo'] : 'Unidad Utilitaria'}">Mercedes-Benz</small>
+                            </td>
+                            <td class="small text-secondary">
+                                <span th:text="${c['capacidadVolumenM3'] + ' m³'}">20.0 m³</span> ·
+                                <span th:text="${c['alturaM'] + ' m'}">3.0 m</span> ·
+                                <span th:text="${c['capacidadPesoKg'] + ' kg'}">3500 kg</span>
+                            </td>
+                            <td>
+                                <!-- Asignación rápida en 1 clic sin abrir modales -->
+                                <form th:action="@{'/admin/camiones/' + ${c['id'] != null ? c['id'] : c['patente']} + '/asignar-chofer'}"
+                                      method="post"
+                                      class="inline-assign-form">
+                                    <label class="visually-hidden"
+                                           th:for="'assignChofer-' + ${c['id'] != null ? c['id'] : c['patente']}"
+                                           th:text="'Chofer asignado para ' + ${c['patente']}">Chofer asignado</label>
+                                    <select th:id="'assignChofer-' + ${c['id'] != null ? c['id'] : c['patente']}"
+                                            name="choferUsuario"
+                                            class="form-select form-select-sm"
+                                            th:classappend="${c['choferUsuario'] == null or #strings.isEmpty(c['choferUsuario'])} ? ' border-warning' : ''"
+                                            onchange="marcarCambioAsignacion(this)"
+                                            th:attr="data-initial=${c['choferUsuario'] != null ? c['choferUsuario'] : ''}">
+                                        <option value="" th:selected="${c['choferUsuario'] == null or #strings.isEmpty(c['choferUsuario'])}">— Sin chofer asignado —</option>
+                                        <option th:each="ch : ${choferes}"
+                                                th:value="${ch['usuario']}"
+                                                th:selected="${c['choferUsuario'] != null and #strings.equalsIgnoreCase(c['choferUsuario'], ch['usuario'])}"
+                                                th:text="${ch['nombre'] + ' (' + ch['usuario'] + ')'}">
+                                            Carlos Gómez
+                                        </option>
+                                    </select>
+                                    <button type="submit"
+                                            class="btn btn-sm btn-outline-secondary btn-guardar-asignacion"
+                                            th:attr="aria-label='Guardar chofer para camión ' + ${c['patente']}"
+                                            title="Guardar asignación de chofer">
+                                        Asignar
+                                    </button>
+                                </form>
+                            </td>
+                            <td>
+                                <span th:if="${c['activo'] == null or c['activo'] == true}" class="badge bg-success-subtle text-success border border-success-subtle">Activo</span>
+                                <span th:if="${c['activo'] == false}" class="badge bg-danger-subtle text-danger border border-danger-subtle" th:title="${c['motivoBaja']}">Inactivo</span>
+                            </td>
+                            <td class="text-end pe-4">
+                                <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-secondary"
+                                            th:attr="data-id=${c['id'] != null ? c['id'] : c['patente']},
+                                                     data-patente=${c['patente']},
+                                                     data-marca=${c['marcaModelo'] != null ? c['marcaModelo'] : ''},
+                                                     data-volumen=${c['capacidadVolumenM3']},
+                                                     data-altura=${c['alturaM']},
+                                                     data-peso=${c['capacidadPesoKg']},
+                                                     data-chofer-nombre=${c['choferNombre'] != null ? c['choferNombre'] : ''},
+                                                     data-chofer-usuario=${c['choferUsuario'] != null ? c['choferUsuario'] : ''},
+                                                     aria-label='Editar unidad ' + ${c['patente']}"
+                                            onclick="abrirEditarCamion(this)">
+                                        Editar
+                                    </button>
+                                    <form th:action="@{'/admin/camiones/' + ${c['id'] != null ? c['id'] : c['patente']} + '/actualizar'}" method="post" class="d-inline">
+                                        <input type="hidden" name="patente" th:value="${c['patente']}">
+                                        <input type="hidden" name="marcaModelo" th:value="${c['marcaModelo']}">
+                                        <input type="hidden" name="capacidadVolumenM3" th:value="${c['capacidadVolumenM3']}">
+                                        <input type="hidden" name="alturaM" th:value="${c['alturaM']}">
+                                        <input type="hidden" name="capacidadPesoKg" th:value="${c['capacidadPesoKg']}">
+                                        <input type="hidden" name="choferNombre" th:value="${c['choferNombre']}">
+                                        <input type="hidden" name="choferUsuario" th:value="${c['choferUsuario']}">
+                                        <input type="hidden" name="activo" th:value="${c['activo'] != null and !c['activo'] ? 'true' : 'false'}">
+                                        <button type="submit"
+                                                th:class="${c['activo'] != null and !c['activo'] ? 'btn btn-sm btn-outline-success' : 'btn btn-sm btn-outline-secondary'}"
+                                                th:text="${c['activo'] != null and !c['activo'] ? 'Reactivar' : 'Desactivar'}">
+                                            Alternar
+                                        </button>
+                                    </form>
+                                    <form th:if="${c['activo'] == null or c['activo'] == true}"
+                                          th:action="@{'/admin/camiones/' + ${c['id'] != null ? c['id'] : c['patente']} + '/baja'}"
+                                          method="post"
+                                          class="d-inline"
+                                          onsubmit="return confirm('¿Confirma que desea dar de baja esta unidad vehicular?');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger"
+                                                th:attr="aria-label='Dar de baja camión ' + ${c['patente']}">
+                                            Baja
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panel 2: Nómina de Choferes (100% ancho) -->
+    <div id="panel-choferes"
+         role="tabpanel"
+         aria-labelledby="tab-choferes"
+         th:attr="hidden=${activeTab != 'choferes' ? 'until-found' : null}">
+        <div class="card">
+            <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <label for="buscarChofer" class="visually-hidden">Buscar chofer</label>
+                    <div class="input-group input-group-sm" style="width: 260px;">
+                        <span class="input-group-text"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></span>
+                        <input type="search" id="buscarChofer" class="form-control" placeholder="Buscar por nombre o usuario...">
+                    </div>
+                </div>
+                <button type="button" class="btn btn-dt-primary btn-sm" onclick="abrirDialogo('dialogNuevoChofer')">
+                    <i class="fa-solid fa-user-plus me-1" aria-hidden="true"></i>Registrar chofer
+                </button>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="tablaChoferes">
+                    <caption class="visually-hidden">Nómina de cuentas de choferes habilitados y sus unidades asignadas</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col" class="ps-4">Chofer</th>
+                            <th scope="col">Usuario de acceso</th>
+                            <th scope="col">Unidad asignada</th>
+                            <th scope="col" class="text-end pe-4">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:if="${#lists.isEmpty(choferes)}">
+                            <td colspan="4" class="text-center py-5 text-muted">
+                                No hay choferes registrados. Hacé clic en <strong>Registrar chofer</strong> para dar de alta el primero.
+                            </td>
+                        </tr>
+                        <tr th:each="ch : ${choferes}"
+                            th:attr="data-search=${(#strings.toLowerCase(ch['nombre'] != null ? ch['nombre'] : '')) + ' ' + (#strings.toLowerCase(ch['usuario'] != null ? ch['usuario'] : ''))}">
+                            <td class="ps-4">
+                                <div class="fw-semibold text-dark" th:text="${ch['nombre']}">Carlos Gómez</div>
+                                <small class="text-muted" th:if="${ch['esDemo'] == 'true'}">Cuenta base del sistema</small>
+                            </td>
+                            <td>
+                                <div class="d-inline-flex align-items-center gap-2">
+                                    <code class="text-dark" th:text="${ch['usuario']}">chofer@donatrack.org</code>
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-secondary py-0 px-1"
+                                            th:attr="data-copy=${ch['usuario']}, aria-label='Copiar usuario ' + ${ch['usuario']}"
+                                            title="Copiar usuario"
+                                            onclick="copiarTexto(this, 'Copiado')">
+                                        <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            </td>
+                            <td>
+                                <span th:if="${#lists.isEmpty(ch['patentesAsignadas'])}" class="badge bg-light text-secondary border">
+                                    Disponible (sin unidad)
+                                </span>
+                                <span th:each="pat : ${ch['patentesAsignadas']}"
+                                      class="badge bg-success-subtle text-success border border-success-subtle font-monospace me-1"
+                                      th:text="${pat}">AF123CD</span>
+                            </td>
+                            <td class="text-end pe-4">
+                                <div class="d-inline-flex gap-1">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-secondary"
+                                            th:attr="data-usuario=${ch['usuario']}, data-nombre=${ch['nombre']}, aria-label='Cambiar contraseña de ' + ${ch['nombre']}"
+                                            onclick="abrirCambiarClave(this)">
+                                        Cambiar clave
+                                    </button>
+                                    <form th:if="${ch['usuario'] != 'chofer@donatrack.org'}"
+                                          action="/admin/choferes/eliminar" method="post" class="d-inline"
+                                          onsubmit="return confirm('¿Confirma que desea revocar el acceso de este chofer?');">
+                                        <input type="hidden" name="usuario" th:value="${ch['usuario']}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger"
+                                                th:attr="aria-label='Revocar acceso de ' + ${ch['nombre']}">
+                                            Revocar
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- DIALOG 1: Nuevo Chofer -->
+    <dialog id="dialogNuevoChofer" class="dt-dialog" closedby="any" aria-labelledby="dialogNuevoChoferTitulo">
+        <div class="dt-dialog-header">
+            <h1 id="dialogNuevoChoferTitulo">
+                <i class="fa-solid fa-user-plus me-2 text-primary" aria-hidden="true"></i>Registrar nuevo chofer
+            </h1>
+            <button type="button" class="btn-close" aria-label="Cerrar" onclick="document.getElementById('dialogNuevoChofer').close()"></button>
+        </div>
+        <form action="/admin/choferes" method="post">
+            <div class="dt-dialog-body">
+                <p class="small text-muted mb-3">
+                    Se creará una cuenta <code>ROLE_CHOFER</code> lista para iniciar sesión en <code>/login</code> y ver la hoja de ruta en <code>/chofer</code>.
+                </p>
+                <div class="mb-3">
+                    <label for="altaChoferNombre" class="form-label">Nombre completo <span class="text-danger">*</span></label>
+                    <input type="text" id="altaChoferNombre" name="choferNombre" class="form-control"
+                           placeholder="Ej. Roberto Díaz" autocomplete="name" required autofocus
+                           oninput="sugerirUsuarioChofer(this.value)">
+                </div>
+                <div class="mb-3">
+                    <label for="altaChoferUsuario" class="form-label">Usuario o correo de acceso <span class="text-danger">*</span></label>
+                    <input type="text" id="altaChoferUsuario" name="choferUsuario" class="form-control"
+                           placeholder="roberto.diaz@donatrack.org" autocomplete="username" required
+                           oninput="this.dataset.manual='true'">
+                    <div class="form-text">Se sugiere automáticamente desde el nombre; podés editarlo libremente.</div>
+                </div>
+                <div class="mb-3">
+                    <label for="altaChoferPassword" class="form-label">Contraseña inicial</label>
+                    <div class="input-group">
+                        <input type="password" id="altaChoferPassword" name="choferPassword" class="form-control"
+                               value="chofer123" autocomplete="new-password" aria-describedby="altaChoferPasswordHelp">
+                        <button type="button" class="btn btn-outline-secondary"
+                                aria-label="Mostrar u ocultar contraseña"
+                                onclick="alternarVisibilidadClave('altaChoferPassword', this)">
+                            <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <div id="altaChoferPasswordHelp" class="form-text">Podés dejar <code>chofer123</code> o escribir una clave personalizada.</div>
+                </div>
+                <div class="mb-0">
+                    <label for="altaChoferCamion" class="form-label">Asignar a camión <small class="text-muted fw-normal">(opcional)</small></label>
+                    <select id="altaChoferCamion" name="camionId" class="form-select">
+                        <option value="">Dejar disponible (sin camión por ahora)</option>
+                        <option th:each="c : ${camiones}"
+                                th:value="${c['id'] != null ? c['id'] : c['patente']}"
+                                th:text="${c['patente'] + ' — ' + (c['marcaModelo'] != null ? c['marcaModelo'] : 'Unidad') + (c['choferUsuario'] == null or #strings.isEmpty(c['choferUsuario']) ? ' (sin chofer)' : ' (actual: ' + c['choferNombre'] + ')')}">
+                            AF123CD — Mercedes-Benz (sin chofer)
+                        </option>
+                    </select>
+                </div>
+            </div>
+            <div class="dt-dialog-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('dialogNuevoChofer').close()">Cancelar</button>
+                <button type="submit" class="btn btn-dt-primary btn-sm">Registrar chofer</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- DIALOG 2: Nuevo Camión -->
+    <dialog id="dialogNuevoCamion" class="dt-dialog" closedby="any" aria-labelledby="dialogNuevoCamionTitulo">
+        <div class="dt-dialog-header">
+            <h1 id="dialogNuevoCamionTitulo">
+                <i class="fa-solid fa-truck me-2 text-primary" aria-hidden="true"></i>Registrar nueva unidad
+            </h1>
+            <button type="button" class="btn-close" aria-label="Cerrar" onclick="document.getElementById('dialogNuevoCamion').close()"></button>
+        </div>
+        <form action="/admin/camiones" method="post">
+            <div class="dt-dialog-body">
+                <div class="row g-2 mb-3">
+                    <div class="col-5">
+                        <label for="camionPatente" class="form-label">Patente <span class="text-danger">*</span></label>
+                        <input type="text" id="camionPatente" name="patente" class="form-control font-monospace text-uppercase"
+                               placeholder="AE789XY" pattern="[A-Za-z0-9\s\-]{6,12}" required autofocus>
+                    </div>
+                    <div class="col-7">
+                        <label for="camionMarcaModelo" class="form-label">Marca y modelo</label>
+                        <input type="text" id="camionMarcaModelo" name="marcaModelo" class="form-control" placeholder="Ej. Mercedes-Benz Sprinter">
+                    </div>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-4">
+                        <label for="camionVolumen" class="form-label small">Volumen (m³) <span class="text-danger">*</span></label>
+                        <input type="number" id="camionVolumen" step="0.1" min="0.1" name="capacidadVolumenM3" class="form-control" placeholder="20.0" required>
+                    </div>
+                    <div class="col-4">
+                        <label for="camionAltura" class="form-label small">Altura (m) <span class="text-danger">*</span></label>
+                        <input type="number" id="camionAltura" step="0.1" min="0.5" name="alturaM" class="form-control" placeholder="3.0" required>
+                    </div>
+                    <div class="col-4">
+                        <label for="camionPeso" class="form-label small">Carga (kg) <span class="text-danger">*</span></label>
+                        <input type="number" id="camionPeso" step="10" min="1" name="capacidadPesoKg" class="form-control" placeholder="3500" required>
+                    </div>
+                </div>
+                <div class="mb-0">
+                    <label for="camionChoferSelect" class="form-label">Chofer asignado <small class="text-muted fw-normal">(opcional)</small></label>
+                    <select id="camionChoferSelect" name="choferUsuario" class="form-select">
+                        <option value="">Sin chofer por ahora</option>
+                        <option th:each="ch : ${choferes}"
+                                th:value="${ch['usuario']}"
+                                th:text="${ch['nombre'] + ' (' + ch['usuario'] + ')'}">
+                            Carlos Gómez
+                        </option>
+                    </select>
+                    <div class="form-text">También podés asignar o cambiar el chofer en 1 clic desde la tabla.</div>
+                </div>
+            </div>
+            <div class="dt-dialog-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('dialogNuevoCamion').close()">Cancelar</button>
+                <button type="submit" class="btn btn-dt-primary btn-sm">Guardar camión</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- DIALOG 3: Editar Camión (reutilizable) -->
+    <dialog id="dialogEditarCamion" class="dt-dialog" closedby="any" aria-labelledby="dialogEditarCamionTitulo">
+        <div class="dt-dialog-header">
+            <h1 id="dialogEditarCamionTitulo">Editar unidad</h1>
+            <button type="button" class="btn-close" aria-label="Cerrar" onclick="document.getElementById('dialogEditarCamion').close()"></button>
+        </div>
+        <form id="formEditarCamion" action="/admin/camiones/0/actualizar" method="post">
+            <div class="dt-dialog-body">
+                <input type="hidden" id="editCamionPatente" name="patente">
+                <div class="mb-3">
+                    <label for="editCamionMarca" class="form-label">Marca y modelo</label>
+                    <input type="text" id="editCamionMarca" name="marcaModelo" class="form-control" autofocus>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-4">
+                        <label for="editCamionVolumen" class="form-label small">Volumen (m³)</label>
+                        <input type="number" step="0.1" min="0.1" id="editCamionVolumen" name="capacidadVolumenM3" class="form-control" required>
+                    </div>
+                    <div class="col-4">
+                        <label for="editCamionAltura" class="form-label small">Altura (m)</label>
+                        <input type="number" step="0.1" min="0.5" id="editCamionAltura" name="alturaM" class="form-control" required>
+                    </div>
+                    <div class="col-4">
+                        <label for="editCamionPeso" class="form-label small">Carga (kg)</label>
+                        <input type="number" step="10" min="1" id="editCamionPeso" name="capacidadPesoKg" class="form-control" required>
+                    </div>
+                </div>
+                <div class="mb-0">
+                    <label for="editCamionChoferSelect" class="form-label">Chofer asignado</label>
+                    <select id="editCamionChoferSelect" name="choferUsuario" class="form-select" onchange="sincronizarNombreChoferEditar(this)">
+                        <option value="">— Mantener / Sin asignar —</option>
+                        <option th:each="ch : ${choferes}"
+                                th:value="${ch['usuario']}"
+                                th:attr="data-nombre=${ch['nombre']}"
+                                th:text="${ch['nombre'] + ' (' + ch['usuario'] + ')'}">
+                            Carlos Gómez
+                        </option>
+                    </select>
+                    <input type="hidden" id="editCamionChoferNombre" name="choferNombre">
+                </div>
+            </div>
+            <div class="dt-dialog-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('dialogEditarCamion').close()">Cancelar</button>
+                <button type="submit" class="btn btn-dt-primary btn-sm">Guardar cambios</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- DIALOG 4: Cambiar contraseña de chofer (reutilizable) -->
+    <dialog id="dialogCambiarClave" class="dt-dialog" closedby="any" aria-labelledby="dialogCambiarClaveTitulo">
+        <div class="dt-dialog-header">
+            <h1 id="dialogCambiarClaveTitulo">Cambiar contraseña de chofer</h1>
+            <button type="button" class="btn-close" aria-label="Cerrar" onclick="document.getElementById('dialogCambiarClave').close()"></button>
+        </div>
+        <form action="/admin/choferes/password" method="post">
+            <div class="dt-dialog-body">
+                <input type="hidden" id="claveChoferUsuario" name="usuario">
+                <p class="small text-secondary mb-3">
+                    Chofer: <strong id="claveChoferNombreLabel" class="text-dark"></strong>
+                    (<code id="claveChoferUsuarioLabel"></code>)
+                </p>
+                <div class="mb-0">
+                    <label for="claveChoferNueva" class="form-label">Nueva contraseña <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                        <input type="password" id="claveChoferNueva" name="nuevaPassword" class="form-control"
+                               placeholder="Ingresá la nueva clave" autocomplete="new-password" required autofocus>
+                        <button type="button" class="btn btn-outline-secondary"
+                                aria-label="Mostrar u ocultar contraseña"
+                                onclick="alternarVisibilidadClave('claveChoferNueva', this)">
+                            <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="dt-dialog-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('dialogCambiarClave').close()">Cancelar</button>
+                <button type="submit" class="btn btn-dt-primary btn-sm">Actualizar clave</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script>
+        (function () {
+            // --- Tabs accesibles con navegación por teclado y soporte beforematch (Find-in-Page) ---
+            const tabs = Array.from(document.querySelectorAll('.fleet-tab[role="tab"]'));
+            const panels = tabs.map((t) => document.getElementById(t.dataset.panel));
+
+            function activarTab(selectedTab, focusTab) {
+                tabs.forEach((tab, idx) => {
+                    const isSelected = tab === selectedTab;
+                    tab.setAttribute('aria-selected', String(isSelected));
+                    tab.tabIndex = isSelected ? 0 : -1;
+                    const panel = panels[idx];
+                    if (panel) {
+                        if (isSelected) {
+                            panel.removeAttribute('hidden');
+                        } else {
+                            panel.hidden = 'until-found';
+                        }
+                    }
+                });
+                if (focusTab) {
+                    selectedTab.focus();
+                }
+            }
+
+            tabs.forEach((tab, idx) => {
+                tab.addEventListener('click', () => activarTab(tab, false));
+                tab.addEventListener('keydown', (e) => {
+                    let targetIdx = null;
+                    if (e.key === 'ArrowRight') targetIdx = (idx + 1) % tabs.length;
+                    else if (e.key === 'ArrowLeft') targetIdx = (idx - 1 + tabs.length) % tabs.length;
+                    else if (e.key === 'Home') targetIdx = 0;
+                    else if (e.key === 'End') targetIdx = tabs.length - 1;
+                    if (targetIdx !== null) {
+                        e.preventDefault();
+                        activarTab(tabs[targetIdx], true);
+                    }
+                });
+                const panel = panels[idx];
+                if (panel) {
+                    panel.addEventListener('beforematch', () => activarTab(tab, false));
+                }
+            });
+
+            // --- Fallback light-dismiss para <dialog closedby="any"> (ej. Safari) ---
+            if (!('closedBy' in HTMLDialogElement.prototype)) {
+                const outside = (e, dialog) => {
+                    const r = dialog.getBoundingClientRect();
+                    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+                };
+                document.querySelectorAll('dialog[closedby="any"]').forEach((dialog) => {
+                    let pressedOutside = false;
+                    dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, dialog); });
+                    dialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e, dialog)) dialog.close(); });
+                });
+            }
+
+            // --- Filtros en vivo de tabla Camiones ---
+            const buscarCamion = document.getElementById('buscarCamion');
+            const filterButtons = Array.from(document.querySelectorAll('[data-camion-filter]'));
+            let filtroActual = 'all';
+
+            function filtrarCamiones() {
+                const q = (buscarCamion ? buscarCamion.value : '').trim().toLowerCase();
+                document.querySelectorAll('#tablaCamiones tbody tr[data-search]').forEach((row) => {
+                    const text = row.dataset.search || '';
+                    const matchQuery = !q || text.includes(q);
+                    let matchFilter = true;
+                    if (filtroActual === 'active') matchFilter = row.dataset.activo === 'true';
+                    else if (filtroActual === 'inactive') matchFilter = row.dataset.activo === 'false';
+                    else if (filtroActual === 'unassigned') matchFilter = row.dataset.sinChofer === 'true';
+                    row.hidden = !(matchQuery && matchFilter);
+                });
+            }
+            if (buscarCamion) buscarCamion.addEventListener('input', filtrarCamiones);
+            filterButtons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    filtroActual = btn.dataset.camionFilter;
+                    filterButtons.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+                    filtrarCamiones();
+                });
+            });
+
+            // --- Búsqueda en vivo de tabla Choferes ---
+            const buscarChofer = document.getElementById('buscarChofer');
+            if (buscarChofer) {
+                buscarChofer.addEventListener('input', () => {
+                    const q = buscarChofer.value.trim().toLowerCase();
+                    document.querySelectorAll('#tablaChoferes tbody tr[data-search]').forEach((row) => {
+                        row.hidden = !(!q || (row.dataset.search || '').includes(q));
+                    });
+                });
+            }
+        })();
+
+        function abrirDialogo(id) {
+            const dlg = document.getElementById(id);
+            if (!dlg) return;
+            if (id === 'dialogNuevoChofer') {
+                const u = document.getElementById('altaChoferUsuario');
+                if (u) delete u.dataset.manual;
+            }
+            dlg.showModal();
+        }
+
+        function sugerirUsuarioChofer(nombre) {
+            const usuarioInput = document.getElementById('altaChoferUsuario');
+            if (!usuarioInput || usuarioInput.dataset.manual === 'true') return;
+            const slug = (nombre || '')
+                .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .replace(/[^a-z0-9\s]/g, '')
+                .trim()
+                .replace(/\s+/g, '.');
+            usuarioInput.value = slug ? (slug + '@donatrack.org') : '';
+        }
+
+        function alternarVisibilidadClave(inputId, btn) {
+            const inp = document.getElementById(inputId);
+            if (!inp) return;
+            const showing = inp.type === 'text';
+            inp.type = showing ? 'password' : 'text';
+            const icon = btn.querySelector('i');
+            if (icon) {
+                icon.className = showing ? 'fa-regular fa-eye' : 'fa-regular fa-eye-slash';
+            }
+        }
+
+        function marcarCambioAsignacion(selectEl) {
+            const form = selectEl.closest('form');
+            const btn = form ? form.querySelector('.btn-guardar-asignacion') : null;
+            if (!btn) return;
+            const changed = selectEl.value !== (selectEl.dataset.initial || '');
+            btn.classList.toggle('btn-dt-primary', changed);
+            btn.classList.toggle('btn-outline-secondary', !changed);
+        }
+
+        function abrirEditarCamion(btn) {
+            const form = document.getElementById('formEditarCamion');
+            const id = btn.dataset.id;
+            form.action = '/admin/camiones/' + encodeURIComponent(id) + '/actualizar';
+            document.getElementById('dialogEditarCamionTitulo').textContent = 'Editar unidad ' + (btn.dataset.patente || '');
+            document.getElementById('editCamionPatente').value = btn.dataset.patente || '';
+            document.getElementById('editCamionMarca').value = btn.dataset.marca || '';
+            document.getElementById('editCamionVolumen').value = btn.dataset.volumen || '';
+            document.getElementById('editCamionAltura').value = btn.dataset.altura || '';
+            document.getElementById('editCamionPeso').value = btn.dataset.peso || '';
+            const select = document.getElementById('editCamionChoferSelect');
+            select.value = (btn.dataset.choferUsuario || '').toLowerCase();
+            document.getElementById('editCamionChoferNombre').value = btn.dataset.choferNombre || '';
+            document.getElementById('dialogEditarCamion').showModal();
+        }
+
+        function sincronizarNombreChoferEditar(selectEl) {
+            const opt = selectEl.options[selectEl.selectedIndex];
+            document.getElementById('editCamionChoferNombre').value = opt ? (opt.dataset.nombre || '') : '';
+        }
+
+        function abrirCambiarClave(btn) {
+            document.getElementById('claveChoferUsuario').value = btn.dataset.usuario || '';
+            document.getElementById('claveChoferUsuarioLabel').textContent = btn.dataset.usuario || '';
+            document.getElementById('claveChoferNombreLabel').textContent = btn.dataset.nombre || '';
+            document.getElementById('claveChoferNueva').value = '';
+            document.getElementById('dialogCambiarClave').showModal();
+        }
+
+        function copiarTexto(btn, mensajeOk) {
+            const texto = btn.dataset.copy || '';
+            if (!texto || !navigator.clipboard) return;
+            navigator.clipboard.writeText(texto).then(() => {
+                const original = btn.innerHTML;
+                btn.textContent = mensajeOk || 'Copiado';
+                setTimeout(() => { btn.innerHTML = original; }, 1600);
+            });
+        }
+    </script>
 </div>
 </body>
 </html>

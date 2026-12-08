@@ -40,9 +40,14 @@ public class TelemetriaServiceImpl implements TelemetriaService {
         String idCamion = request.idCamion();
         String patente = request.patente();
 
-        Optional<Camion> camionOpt = camionRepository.findById(idCamion);
-        if (camionOpt.isEmpty() && patente != null) {
-            camionOpt = camionRepository.findByPatente(patente);
+        Optional<Camion> camionOpt = (idCamion != null && !idCamion.isBlank())
+                ? camionRepository.findById(idCamion)
+                : Optional.empty();
+        if (camionOpt.isEmpty() && patente != null && !patente.isBlank()) {
+            camionOpt = camionRepository.findByPatente(patente.trim().toUpperCase());
+            if (camionOpt.isEmpty()) {
+                camionOpt = camionRepository.findByPatente(patente.trim());
+            }
         }
 
         Camion camion = camionOpt.orElse(null);
@@ -64,7 +69,10 @@ public class TelemetriaServiceImpl implements TelemetriaService {
                         ts, camion.getUbicacionActual().getTimestamp());
             }
 
-            if (patente == null) {
+            if (idCamion == null || idCamion.isBlank()) {
+                idCamion = camion.getId();
+            }
+            if (patente == null || patente.isBlank()) {
                 patente = camion.getPatente();
             }
         }
@@ -113,6 +121,7 @@ public class TelemetriaServiceImpl implements TelemetriaService {
                     c.getId(),
                     c.getPatente(),
                     c.getMarcaModelo(),
+                    c.getChoferNombre(),
                     lat,
                     lon,
                     vel,

@@ -1,10 +1,13 @@
 package com.donatrack.common.events;
 
 import com.donatrack.common.enums.CanalNotificacion;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class DonacionAsignadaEvent implements Serializable {
+    private static final long serialVersionUID = 1L;
     private Long idDonacion;
     private String categoria;
     private String subcategoria;

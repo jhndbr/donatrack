@@ -7,22 +7,51 @@
 <div th:fragment="content">
     <div class="page-header">
         <div>
-            <h1>Seguimiento de estado de donaciones</h1>
-            <p>Trazabilidad etapa por etapa de tus aportes desde su recepción en depósito hasta la entrega confirmada en destino.</p>
+            <h1>Seguimiento de envíos en mapa</h1>
+            <p>Ubicación en tiempo real de los camiones asociados y trazabilidad etapa por etapa desde el Depósito Central hasta la entidad receptora.</p>
         </div>
         <div class="d-flex gap-2">
-            <a href="/donante/nueva-donacion" class="btn btn-dt-primary btn-sm">Realizar donación</a>
             <a href="/donante/donaciones" class="btn btn-outline-secondary btn-sm">Mis donaciones</a>
             <a href="/donante" class="btn btn-outline-secondary btn-sm">Volver</a>
         </div>
     </div>
 
+    <!-- Mapa de seguimiento en vivo de camiones asociados (Req. 9) -->
+    <div class="card overflow-hidden mb-4">
+        <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h2 class="h6 fw-bold text-dark mb-0">Mapa de entregas activas y camiones asociados</h2>
+                <small class="text-muted">Posición actual y última actualización de las unidades que distribuyen tus aportes.</small>
+            </div>
+            <div class="d-flex align-items-center gap-3 small text-muted">
+                <span><i class="fa-solid fa-warehouse me-1 text-secondary" aria-hidden="true"></i>Depósito Central</span>
+                <span><i class="fa-solid fa-truck me-1" style="color: #0f766e;" aria-hidden="true"></i>Camión en ruta</span>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div id="donanteTrackingMap" class="map-container" style="height: 360px; border-radius: 0;"></div>
+        </div>
+        <div class="card-footer bg-white py-2 px-3">
+            <div class="d-flex flex-wrap gap-2 align-items-center small" th:if="${!#lists.isEmpty(flotaEnVivo)}">
+                <span class="text-muted fw-medium">Unidad(es) en traslado con tus aportes:</span>
+                <span th:each="c : ${flotaEnVivo}" class="badge bg-light text-dark border font-monospace">
+                    <i class="fa-solid fa-truck me-1 text-primary" aria-hidden="true"></i>
+                    <span th:text="${c['patente']}">AF123CD</span>
+                    <span class="text-muted fw-normal"
+                          th:attr="data-donante-ts=${c['patente']}"
+                          th:text="${c['ultimoTimestamp'] != null ? ' · ' + #strings.substring(c['ultimoTimestamp'].toString(), 0, T(java.lang.Math).min(19, c['ultimoTimestamp'].toString().length())).replace('T', ' ') : (c['ultimaActualizacion'] != null ? ' · ' + #strings.substring(c['ultimaActualizacion'].toString(), 0, T(java.lang.Math).min(16, c['ultimaActualizacion'].toString().length())).replace('T', ' ') : (c['ubicacionActual'] != null and c['ubicacionActual']['timestamp'] != null ? ' · ' + #strings.substring(c['ubicacionActual']['timestamp'].toString(), 0, T(java.lang.Math).min(16, c['ubicacionActual']['timestamp'].toString().length())).replace('T', ' ') : ''))}"></span>
+                </span>
+            </div>
+            <div class="small text-muted" th:if="${#lists.isEmpty(flotaEnVivo)}">
+                <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
+                Ninguna de tus donaciones está en traslado en este momento. Cuando un chofer inicie el recorrido desde el Depósito Central con un aporte tuyo, verás el vehículo aquí en tiempo real.
+            </div>
+        </div>
+    </div>
+
     <div th:if="${#lists.isEmpty(misDonaciones)}" class="card p-5 text-center">
         <h2 class="h6 fw-semibold text-dark mb-1">Aún no registras donaciones</h2>
-        <p class="text-muted small mb-3 mx-auto">Cuando declares un aporte podrás consultar aquí cada etapa de su estado operativo.</p>
-        <div>
-            <a href="/donante/nueva-donacion" class="btn btn-dt-primary btn-sm">Registrar mi primera donación</a>
-        </div>
+        <p class="text-muted small mb-0 mx-auto">Cuando acerques tus bienes al Depósito Central y administración registre el ingreso, podrás seguir cada etapa y ver el recorrido del camión en este mapa.</p>
     </div>
 
     <div class="d-flex flex-column gap-3" th:if="${!#lists.isEmpty(misDonaciones)}">
@@ -41,13 +70,13 @@
                     </div>
                     <div class="fw-semibold text-dark" th:text="${d.cantidad + ' ' + d.unidadMedida + ' de ' + d.subcategoria}">10 kg de arroz</div>
                     <div class="small text-muted mt-1">
-                        <span>Recepción: <strong class="text-secondary font-monospace" th:text="${d.fechaRecepcion != null ? #strings.substring(d.fechaRecepcion, 0, 10) : 'Reciente'}">2026-10-10</strong></span>
+                        <span>Recepción: <strong class="text-secondary font-monospace" th:text="${d['fechaRecepcion'] != null ? #strings.substring(d['fechaRecepcion'].toString(), 0, T(java.lang.Math).min(10, d['fechaRecepcion'].toString().length())) : 'Reciente'}">2026-10-10</strong></span>
                         <span class="mx-2">•</span>
                         <span>Entidad destino:
-                            <strong class="text-dark" th:if="${d.entidadAsignada != null}" th:text="${d.entidadAsignada.razonSocial}">Comedor Esperanza</strong>
-                            <span class="text-muted" th:if="${d.entidadAsignada == null}">En evaluación (Matchmaking)</span>
+                            <strong class="text-dark" th:if="${d['entidadAsignada'] != null}" th:text="${d['entidadAsignada']['razonSocial']}">Comedor Esperanza</strong>
+                            <span class="text-muted" th:if="${d['entidadAsignada'] == null}">En evaluación (Matchmaking)</span>
                         </span>
-                        <span th:if="${d.entidadAsignada != null and d.entidadAsignada.direccion != null}" class="text-muted" th:text="' (' + ${d.entidadAsignada.direccion} + ')'"></span>
+                        <span th:if="${d['entidadAsignada'] != null and d['entidadAsignada']['direccion'] != null}" class="text-muted" th:text="' (' + ${d['entidadAsignada']['direccion']} + ')'"></span>
                     </div>
                 </div>
                 <div class="d-flex gap-2">
@@ -83,7 +112,7 @@
                                 <span class="small fw-semibold text-dark">2. Asignada</span>
                             </div>
                             <div class="text-muted" style="font-size: 0.75rem;"
-                                 th:text="${d.entidadAsignada != null ? 'Asignada a ' + d.entidadAsignada.razonSocial : 'Pendiente de vinculación con entidad'}">Asignada</div>
+                                 th:text="${d['entidadAsignada'] != null ? 'Asignada a ' + d['entidadAsignada']['razonSocial'] : 'Pendiente de vinculación con entidad'}">Asignada</div>
                         </div>
                     </div>
                     <div class="col-sm-6 col-md">
@@ -118,9 +147,9 @@
                     </div>
                 </div>
 
-                <div th:if="${d.estado == 'ENTREGA_FALLIDA'}" class="alert alert-danger py-2 px-3 small mb-0">
+                <div th:if="${d['estado'] == 'ENTREGA_FALLIDA'}" class="alert alert-danger py-2 px-3 small mb-0">
                     <strong>Incidencia registrada en la entrega:</strong>
-                    <span th:text="${d.justificacionFalla != null ? d.justificacionFalla : 'El envío regresó a depósito para su replanificación.'}"></span>
+                    <span th:text="${d['justificacionFalla'] != null ? d['justificacionFalla'] : 'El envío regresó a depósito para su replanificación.'}"></span>
                 </div>
             </th:block>
         </div>
@@ -149,7 +178,92 @@
         </div>
     </div>
 
-    <script>
+    <script th:inline="javascript">
+        document.addEventListener('DOMContentLoaded', function() {
+            var mapEl = document.getElementById('donanteTrackingMap');
+            if (!mapEl || typeof L === 'undefined') return;
+            var depositoCoords = [-34.5985, -58.4201];
+            var map = L.map('donanteTrackingMap').setView(depositoCoords, 12);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap'
+            }).addTo(map);
+
+            var bounds = [depositoCoords];
+            var warehouseIcon = L.divIcon({
+                className: 'custom-div-icon',
+                html: "<div style='background:#475569;color:#fff;width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,0.25);'><i class='fa-solid fa-warehouse'></i></div>",
+                iconSize: [28, 28],
+                iconAnchor: [14, 14]
+            });
+            L.marker(depositoCoords, { icon: warehouseIcon }).addTo(map)
+                .bindPopup("<strong>Depósito Central DonaTrack</strong><br><span class='small text-muted'>Av. Medrano 951, CABA</span>");
+
+            var camiones = /*[[${flotaEnVivo}]]*/ [];
+            var donanteIdActual = /*[[${donanteId}]]*/ null;
+            var markersByPatente = {};
+            var truckIcon = L.divIcon({
+                className: 'custom-div-icon',
+                html: "<div style='background:#0f766e;color:#fff;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3);'><i class='fa-solid fa-truck'></i></div>",
+                iconSize: [32, 32],
+                iconAnchor: [16, 16]
+            });
+
+            function actualizarMarcadoresDonante(lista, registrarEnBounds) {
+                var patentesVigentes = {};
+                if (Array.isArray(lista)) {
+                    lista.forEach(function(c) {
+                        var lat = c.latitud != null ? parseFloat(c.latitud) : (c.ubicacionActual && c.ubicacionActual.latitud != null ? parseFloat(c.ubicacionActual.latitud) : null);
+                        var lng = c.longitud != null ? parseFloat(c.longitud) : (c.ubicacionActual && c.ubicacionActual.longitud != null ? parseFloat(c.ubicacionActual.longitud) : null);
+                        if (lat != null && lng != null && !isNaN(lat) && !isNaN(lng) && (lat !== 0 || lng !== 0)) {
+                            var patente = c.patente || 'Unidad';
+                            patentesVigentes[patente] = true;
+                            var vel = c.velocidadKmH != null ? c.velocidadKmH : (c.velocidadKmh != null ? c.velocidadKmh : (c.ubicacionActual && c.ubicacionActual.velocidadKmH != null ? c.ubicacionActual.velocidadKmH : 0));
+                            var tsRaw = c.ultimoTimestamp || c.ultimaActualizacion || (c.ubicacionActual ? c.ubicacionActual.timestamp : null);
+                            var tsTxt = tsRaw ? String(tsRaw).replace('T', ' ').substring(0, 19) : 'Reciente';
+                            var choferTxt = c.choferNombre ? ('Chofer: ' + c.choferNombre + '<br>') : '';
+                            var popupHtml = "<strong>Camión " + patente + "</strong><br>" + choferTxt + "Velocidad: " + Math.round(vel) + " km/h<br><span class='small text-muted'>Última actualización: " + tsTxt + "</span>";
+                            if (markersByPatente[patente]) {
+                                markersByPatente[patente].setLatLng([lat, lng]);
+                                markersByPatente[patente].setPopupContent(popupHtml);
+                            } else {
+                                markersByPatente[patente] = L.marker([lat, lng], { icon: truckIcon, zIndexOffset: 400 }).addTo(map)
+                                    .bindTooltip("🚚 " + patente, { direction: 'top', offset: [0, -12] })
+                                    .bindPopup(popupHtml);
+                                if (registrarEnBounds) bounds.push([lat, lng]);
+                            }
+                            var badgeTs = document.querySelector('[data-donante-ts="' + patente + '"]');
+                            if (badgeTs && tsRaw) badgeTs.textContent = ' · ' + tsTxt;
+                        }
+                    });
+                }
+
+                // Remover cualquier camión cuya donación del donante ya finalizó su traslado
+                Object.keys(markersByPatente).forEach(function(pat) {
+                    if (!patentesVigentes[pat]) {
+                        map.removeLayer(markersByPatente[pat]);
+                        delete markersByPatente[pat];
+                    }
+                });
+            }
+
+            actualizarMarcadoresDonante(camiones, true);
+            if (bounds.length > 1) {
+                map.fitBounds(bounds, { padding: [35, 35], maxZoom: 14 });
+            }
+
+            var pollUrl = '/api/tracking/flota-en-vivo' + (donanteIdActual != null ? ('?donanteId=' + encodeURIComponent(donanteIdActual)) : '');
+            setInterval(function() {
+                fetch(pollUrl, { credentials: 'same-origin' })
+                    .then(function(r) { return r.ok ? r.json() : null; })
+                    .then(function(data) {
+                        if (Array.isArray(data)) {
+                            actualizarMarcadoresDonante(data, false);
+                        }
+                    })
+                    .catch(function() {});
+            }, 5000);
+        });
+
         function cargarHistorialSeguimiento(donacionId) {
             var modal = new bootstrap.Modal(document.getElementById('historialSeguimientoModal'));
             document.getElementById('historialSeguimientoLoading').style.display = 'block';

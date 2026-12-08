@@ -6,6 +6,7 @@ public record CamionEnVivoDto(
         String idCamion,
         String patente,
         String marcaModelo,
+        String choferNombre,
         double latitud,
         double longitud,
         double velocidadKmH,

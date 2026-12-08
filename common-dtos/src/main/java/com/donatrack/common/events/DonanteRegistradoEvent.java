@@ -1,17 +1,23 @@
 package com.donatrack.common.events;
 
 import com.donatrack.common.enums.CanalNotificacion;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class DonanteRegistradoEvent implements Serializable {
+    private static final long serialVersionUID = 1L;
+
     private Long idDonante;
     private String nombreDonante;
     private String emailDonante;
     private CanalNotificacion canalPreferido;
     private String contactoPreferido;
     private String usernameGenerado;
-    private String passwordTemporal;
+    @JsonIgnore
+    private transient String passwordTemporal;
     private String origenRegistro;
     private LocalDateTime timestamp;
 
@@ -53,7 +59,9 @@ public class DonanteRegistradoEvent implements Serializable {
     public String getUsernameGenerado() { return usernameGenerado; }
     public void setUsernameGenerado(String usernameGenerado) { this.usernameGenerado = usernameGenerado; }
 
+    @JsonIgnore
     public String getPasswordTemporal() { return passwordTemporal; }
+    @JsonIgnore
     public void setPasswordTemporal(String passwordTemporal) { this.passwordTemporal = passwordTemporal; }
 
     public String getOrigenRegistro() { return origenRegistro; }

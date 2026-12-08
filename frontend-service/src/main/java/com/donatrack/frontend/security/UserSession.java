@@ -11,6 +11,7 @@ public class UserSession implements Serializable {
     private Long entidadId;
     private Long donanteId;
     private String accessToken;
+    private String idToken;
 
     public UserSession() {}
 
@@ -95,5 +96,13 @@ public class UserSession implements Serializable {
 
     public void setAccessToken(String accessToken) {
         this.accessToken = accessToken;
+    }
+
+    public String getIdToken() {
+        return idToken;
+    }
+
+    public void setIdToken(String idToken) {
+        this.idToken = idToken;
     }
 }

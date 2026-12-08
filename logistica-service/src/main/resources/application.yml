@@ -30,6 +30,11 @@ donatrack:
   vrp:
     url: ${DONATRACK_VRP_URL:http://localhost:5000}
     http-enabled: ${DONATRACK_VRP_HTTP_ENABLED:false}
+    callback-base-url: ${DONATRACK_LOGISTICA_PUBLIC_URL:http://localhost:8083}
+    callback-secret: ${DONATRACK_VRP_CALLBACK_SECRET:}
+
+  frontend:
+    base-url: ${DONATRACK_FRONTEND_BASE_URL:http://localhost:8086}
 
   rutas:
     max-lote-donaciones: 100

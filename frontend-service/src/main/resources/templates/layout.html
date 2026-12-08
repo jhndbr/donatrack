@@ -103,51 +103,283 @@
             box-shadow: var(--shadow-card) !important;
         }
 
-        /* Navbar compacta y sobria */
+        /* Navbar unificada con la identidad solidaria de DonaTrack (--color-primary #0F766E) */
+        .site-header {
+            position: sticky;
+            inset-block-start: 0;
+            z-index: 1030;
+            background-color: var(--color-primary);
+            border-bottom: 1px solid var(--color-primary-hover);
+            box-shadow: var(--shadow-card);
+        }
         .navbar-custom {
-            background-color: var(--color-navbar);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-            padding-top: 0.6rem;
-            padding-bottom: 0.6rem;
+            padding-block: 0.55rem;
+            min-block-size: 58px;
         }
         .navbar-custom .navbar-brand {
             color: #FFFFFF !important;
             font-weight: 600;
-            font-size: 1.05rem;
+            font-size: 1rem;
             letter-spacing: -0.02em;
+            white-space: nowrap;
         }
         .navbar-custom .brand-mark {
-            width: 30px;
-            height: 30px;
-            border-radius: 6px;
-            background-color: var(--color-primary);
-            color: #FFFFFF;
+            width: 28px;
+            height: 28px;
+            border-radius: var(--radius-sm);
+            background-color: #FFFFFF;
+            color: var(--color-primary);
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            font-size: 0.875rem;
+            font-size: 0.82rem;
+            flex-shrink: 0;
         }
-        .navbar-custom .nav-link {
-            color: #CBD5E1 !important;
+        .navbar-custom .navbar-nav {
+            gap: 0.2rem;
+        }
+        .navbar-custom .nav-link,
+        .navbar-custom .nav-popover-trigger {
+            color: rgba(255, 255, 255, 0.88) !important;
             font-weight: 500;
-            font-size: 0.875rem;
-            padding: 0.4rem 0.75rem !important;
+            font-size: 0.85rem;
+            padding: 0.42rem 0.72rem !important;
             border-radius: var(--radius-sm);
-            transition: color 0.15s ease, background-color 0.15s ease;
+            white-space: nowrap;
+            background: transparent;
+            border: 1px solid transparent;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            line-height: 1.4;
+            transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
         }
         .navbar-custom .nav-link:hover,
-        .navbar-custom .nav-link:focus-visible {
+        .navbar-custom .nav-link:focus-visible,
+        .navbar-custom .nav-popover-trigger:hover,
+        .navbar-custom .nav-popover-trigger:focus-visible {
             color: #FFFFFF !important;
-            background-color: rgba(255, 255, 255, 0.08);
+            background-color: rgba(255, 255, 255, 0.12);
+        }
+        .navbar-custom .nav-link[aria-current="page"],
+        .navbar-custom .nav-popover-trigger[data-active="true"] {
+            color: #FFFFFF !important;
+            font-weight: 600;
+            background-color: rgba(255, 255, 255, 0.14);
+            border-color: rgba(255, 255, 255, 0.65);
         }
         .navbar-custom .navbar-toggler {
-            border-color: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.35);
             padding: 0.25rem 0.5rem;
+            border-radius: var(--radius-sm);
         }
         .navbar-custom .navbar-toggler-icon {
-            filter: invert(1);
             width: 1.15em;
             height: 1.15em;
+        }
+
+        /* Utilidades en la derecha (notificaciones y cuenta) en armonía con el verde solidario */
+        .nav-icon-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 34px;
+            height: 34px;
+            border-radius: var(--radius-sm);
+            color: rgba(255, 255, 255, 0.9);
+            background-color: transparent;
+            border: 1px solid transparent;
+            text-decoration: none;
+            transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+        .nav-icon-btn:hover,
+        .nav-icon-btn:focus-visible {
+            background-color: rgba(255, 255, 255, 0.14);
+            color: #FFFFFF;
+            border-color: rgba(255, 255, 255, 0.22);
+        }
+        .nav-user-trigger {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.25rem 0.65rem 0.25rem 0.3rem;
+            border-radius: var(--radius-md);
+            background-color: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            color: #FFFFFF;
+            font-size: 0.825rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+        .nav-user-trigger:hover,
+        .nav-user-trigger:focus-visible {
+            background-color: rgba(255, 255, 255, 0.2);
+            border-color: rgba(255, 255, 255, 0.38);
+        }
+        .nav-user-avatar {
+            width: 26px;
+            height: 26px;
+            border-radius: var(--radius-sm);
+            background-color: #FFFFFF;
+            color: var(--color-primary);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+        .nav-user-name {
+            max-inline-size: 135px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .nav-btn-ghost {
+            color: #FFFFFF;
+            background-color: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            border-radius: var(--radius-sm);
+            font-size: 0.8125rem;
+            font-weight: 500;
+            padding: 0.32rem 0.75rem;
+            text-decoration: none;
+            transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+        .nav-btn-ghost:hover,
+        .nav-btn-ghost:focus-visible {
+            background-color: rgba(255, 255, 255, 0.14);
+            color: #FFFFFF;
+            border-color: rgba(255, 255, 255, 0.55);
+        }
+        .site-header .btn-dt-primary {
+            background-color: #FFFFFF;
+            border-color: #FFFFFF;
+            color: var(--color-primary);
+            font-weight: 600;
+        }
+        .site-header .btn-dt-primary:hover,
+        .site-header .btn-dt-primary:focus {
+            background-color: var(--color-primary-subtle);
+            border-color: var(--color-primary-subtle);
+            color: var(--color-primary-hover);
+        }
+
+        /* Menús desplegables nativos (Popover API) para Gestión Admin y Cuenta */
+        @supports not selector(:popover-open) {
+            .dt-nav-popover[popover]:not(.\:popover-open) {
+                display: none;
+            }
+        }
+        .dt-nav-popover[popover] {
+            margin: 0;
+            padding: 0.35rem;
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-md);
+            background-color: var(--color-surface);
+            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 4px 10px -4px rgba(15, 23, 42, 0.06);
+            min-inline-size: 13.5rem;
+            max-inline-size: min(92dvw, 17rem);
+            max-block-size: calc(100dvh - 5rem);
+            overflow: auto;
+            inset: auto;
+            position: fixed;
+            inset-block-start: 4rem;
+            inset-inline-end: 1rem;
+            height: auto;
+        }
+        .dt-nav-popover[popover]:is(:popover-open, .\:popover-open) {
+            display: block;
+        }
+        @supports (position-area: block-end) {
+            .dt-nav-popover.dt-pop-start[popover] {
+                position: absolute;
+                position-area: block-end span-inline-end;
+                position-try-fallbacks: flip-block, flip-inline;
+                inset: auto;
+                margin-block-start: 0.4rem;
+            }
+            .dt-nav-popover.dt-pop-end[popover] {
+                position: absolute;
+                position-area: block-end span-inline-start;
+                position-try-fallbacks: flip-block, flip-inline;
+                inset: auto;
+                margin-block-start: 0.4rem;
+            }
+        }
+        .dt-pop-header {
+            padding: 0.5rem 0.65rem 0.6rem;
+            border-bottom: 1px solid var(--color-border);
+            margin-bottom: 0.25rem;
+        }
+        .dt-pop-item {
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+            width: 100%;
+            padding: 0.48rem 0.65rem;
+            border-radius: var(--radius-sm);
+            font-size: 0.835rem;
+            font-weight: 500;
+            color: var(--color-text-secondary);
+            text-decoration: none;
+            transition: background-color 0.12s ease, color 0.12s ease;
+        }
+        .dt-pop-item:hover,
+        .dt-pop-item:focus-visible {
+            background-color: var(--color-surface-muted);
+            color: var(--color-text);
+        }
+        .dt-pop-item[aria-current="page"] {
+            background-color: var(--color-primary-subtle);
+            color: var(--color-primary);
+            font-weight: 600;
+        }
+        .dt-pop-item.dt-pop-danger {
+            color: #B91C1C;
+        }
+        .dt-pop-item.dt-pop-danger:hover,
+        .dt-pop-item.dt-pop-danger:focus-visible {
+            background-color: #FEF2F2;
+            color: #991B1B;
+        }
+        .dt-pop-divider {
+            height: 1px;
+            background-color: var(--color-border);
+            margin: 0.3rem 0;
+        }
+
+        /* Breadcrumbs */
+        .breadcrumb-nav {
+            font-size: 0.8125rem;
+            margin-bottom: 0.75rem;
+        }
+        .breadcrumb-nav .breadcrumb {
+            margin-bottom: 0;
+        }
+        .breadcrumb-nav a {
+            color: var(--color-primary);
+            text-decoration: none;
+        }
+        .breadcrumb-nav a:hover {
+            text-decoration: underline;
+        }
+
+        /* Skip link accesible */
+        .skip-link {
+            position: fixed;
+            inset-block-start: 0.5rem;
+            inset-inline-start: 0.5rem;
+            z-index: 1080;
+            padding: 0.5rem 1rem;
+            background-color: var(--color-navbar);
+            color: #FFFFFF;
+            border: 2px solid #2DD4BF;
+            border-radius: var(--radius-sm);
+            font-weight: 600;
+            font-size: 0.875rem;
+            text-decoration: none;
         }
 
         /* Encabezados de página consistentes */
@@ -195,7 +427,7 @@
             font-variant-numeric: tabular-nums;
             line-height: 1.2;
         }
-        .kpi-sub {
+        .kpi-sub, .kpi-meta {
             font-size: 0.8rem;
             color: var(--color-text-muted);
             margin-top: 0.25rem;
@@ -276,6 +508,29 @@
         .form-control:focus, .form-select:focus {
             border-color: var(--color-primary);
             box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+        }
+        /* Validación visual solo tras interacción (:user-invalid / :user-valid) */
+        .form-control:is(:user-invalid, .user-invalid-fallback),
+        .form-select:is(:user-invalid, .user-invalid-fallback) {
+            border-color: #DC2626;
+            background-color: #FEF2F2;
+        }
+        .form-control:is(:user-valid):not(:placeholder-shown),
+        .form-select:is(:user-valid) {
+            border-color: #15803D;
+        }
+        /* Indicadores de foco accesibles para navegación por teclado */
+        :where(a:any-link, button, summary, input, select, textarea):focus-visible {
+            outline: 2px solid var(--color-primary);
+            outline-offset: 2px;
+        }
+        .site-header :where(a:any-link, button):not(.dt-pop-item):focus-visible {
+            outline: 2px solid #FFFFFF;
+            outline-offset: 2px;
+        }
+        footer :where(a:any-link, button):focus-visible {
+            outline: 2px solid #2DD4BF;
+            outline-offset: 2px;
         }
         .input-group-text {
             background-color: #F8FAFC;
@@ -424,96 +679,225 @@
             .btn-dt-primary, .btn-primary {
                 border: 2px solid ButtonText !important;
             }
+            .navbar-custom .nav-link[aria-current="page"],
+            .navbar-custom .nav-popover-trigger[data-active="true"],
+            .dt-pop-item[aria-current="page"] {
+                border: 2px solid Highlight !important;
+            }
+            .dt-nav-popover[popover] {
+                border: 2px solid CanvasText !important;
+            }
+        }
+
+        /* Respeto por preferencia de movimiento reducido */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+                scroll-behavior: auto !important;
+            }
         }
     </style>
 </head>
 <body>
-    <!-- Navbar Header -->
-    <nav class="navbar navbar-expand-lg navbar-custom sticky-top">
-        <div class="container">
-            <a class="navbar-brand d-flex align-items-center gap-2" href="/">
-                <span class="brand-mark"><i class="fa-solid fa-box-open"></i></span>
-                <span>DonaTrack</span>
-            </a>
-            <div class="d-flex align-items-center gap-2">
-                <a th:if="${session.userSession != null}"
-                   th:href="${session.userSession.isDonante() ? '/donante/notificaciones' : (session.userSession.isBeneficiaria() ? '/beneficiaria/notificaciones' : (session.userSession.isAdmin() ? '/admin/notificaciones' : '/chofer'))}"
-                   class="btn btn-outline-light btn-sm position-relative d-lg-none"
-                   aria-label="Notificaciones"
-                   title="Notificaciones">
-                    <i class="fa-regular fa-bell"></i>
-                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
-                          th:if="${notificacionesNoLeidasCount != null and notificacionesNoLeidasCount > 0}"
-                          th:text="${notificacionesNoLeidasCount}">
-                        0
-                    </span>
+    <!-- Skip link ANTES de la navegación principal (WCAG 2.4.1) -->
+    <a href="#main-content" class="skip-link visually-hidden-focusable">Saltar al contenido principal</a>
+
+    <!-- Header & Primary Navigation (single compact row) -->
+    <header class="site-header">
+        <nav class="navbar navbar-expand-lg navbar-dark navbar-custom" aria-label="Principal">
+            <div class="container">
+                <a class="navbar-brand d-flex align-items-center gap-2" href="/">
+                    <span class="brand-mark" aria-hidden="true"><i class="fa-solid fa-box-open"></i></span>
+                    <span>DonaTrack</span>
                 </a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu" aria-label="Alternar navegación">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-            </div>
-            <div class="collapse navbar-collapse" id="navMenu">
-                <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-3 gap-1">
-                    <li class="nav-item"><a class="nav-link" href="/">Inicio</a></li>
-                    <li class="nav-item"><a class="nav-link" href="/comprobantes">Entregas verificadas</a></li>
 
-                    <li class="nav-item" th:if="${session.userSession != null and session.userSession.isDonante()}">
-                        <a class="nav-link" href="/donante">Portal Donante</a>
-                    </li>
-                    <li class="nav-item" th:if="${session.userSession != null and session.userSession.isDonante()}">
-                        <a class="nav-link text-white fw-semibold" href="/donante/nueva-donacion">Realizar donación</a>
-                    </li>
-                    <li class="nav-item" th:if="${session.userSession != null and session.userSession.isDonante()}">
-                        <a class="nav-link" href="/donante/donaciones">Mis donaciones</a>
-                    </li>
-                    <li class="nav-item" th:if="${session.userSession != null and session.userSession.isBeneficiaria()}">
-                        <a class="nav-link" href="/beneficiaria">Portal Entidad</a>
-                    </li>
-                    <li class="nav-item" th:if="${session.userSession != null and session.userSession.isBeneficiaria()}">
-                        <a class="nav-link" href="/beneficiaria/necesidades">Necesidades</a>
-                    </li>
-                    <li class="nav-item" th:if="${session.userSession != null and session.userSession.isBeneficiaria()}">
-                        <a class="nav-link" href="/beneficiaria/tracking">Seguimiento en mapa</a>
-                    </li>
-                    <li class="nav-item" th:if="${session.userSession != null and session.userSession.isChofer()}">
-                        <a class="nav-link text-white fw-semibold" href="/chofer">Hoja de ruta</a>
-                    </li>
-                    <li class="nav-item" th:if="${session.userSession != null and session.userSession.isAdmin()}">
-                        <a class="nav-link text-white fw-semibold" href="/admin">Administración</a>
-                    </li>
-                </ul>
-
-                <div class="d-flex gap-2" th:if="${session.userSession == null}">
-                    <a href="/login" class="btn btn-outline-light btn-sm">Iniciar sesión</a>
-                    <a href="/registro" class="btn btn-dt-primary btn-sm">Crear cuenta</a>
-                </div>
-
-                <div class="d-flex align-items-center gap-3" th:if="${session.userSession != null}">
-                    <a th:href="${session.userSession.isDonante() ? '/donante/notificaciones' : (session.userSession.isBeneficiaria() ? '/beneficiaria/notificaciones' : (session.userSession.isAdmin() ? '/admin/notificaciones' : '/chofer'))}"
-                       class="btn btn-outline-light btn-sm position-relative d-none d-lg-inline-flex align-items-center"
+                <div class="d-flex align-items-center gap-2 d-lg-none">
+                    <a th:if="${session.userSession != null}"
+                       th:href="${session.userSession.isDonante() ? '/donante/notificaciones' : (session.userSession.isBeneficiaria() ? '/beneficiaria/notificaciones' : (session.userSession.isAdmin() ? '/admin/notificaciones' : '/chofer'))}"
+                       class="nav-icon-btn position-relative"
                        aria-label="Notificaciones"
                        title="Notificaciones">
-                        <i class="fa-regular fa-bell"></i>
+                        <i class="fa-regular fa-bell" aria-hidden="true"></i>
                         <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
+                              style="font-size: 0.65rem;"
                               th:if="${notificacionesNoLeidasCount != null and notificacionesNoLeidasCount > 0}"
-                              th:text="${notificacionesNoLeidasCount}">
-                            0
-                        </span>
+                              th:text="${notificacionesNoLeidasCount}">0</span>
                     </a>
-                    <div class="d-flex align-items-center gap-2 border-start border-secondary ps-3">
-                        <span class="badge bg-secondary bg-opacity-25 text-light border border-secondary px-2 py-1"
-                              style="font-size: 0.7rem;"
-                              th:text="${session.userSession.role == 'ROLE_ADMIN' ? 'Admin' : (session.userSession.role == 'ROLE_DONANTE' ? 'Donante' : (session.userSession.role == 'ROLE_CHOFER' ? 'Chofer' : 'Entidad'))}">Rol</span>
-                        <span class="small text-white fw-medium" th:text="${session.userSession.nombreCompleto}">Usuario</span>
+                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu"
+                            aria-controls="navMenu" aria-expanded="false" aria-label="Abrir menú de navegación">
+                        <span class="navbar-toggler-icon"></span>
+                    </button>
+                </div>
+
+                <div class="collapse navbar-collapse" id="navMenu">
+                    <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-3 align-items-lg-center">
+                        <!-- Visitante (sin sesión) -->
+                        <th:block th:if="${session.userSession == null}">
+                            <li class="nav-item">
+                                <a class="nav-link" href="/" th:attr="aria-current=${currentPath == '/' ? 'page' : null}">Inicio</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="/comprobantes" th:attr="aria-current=${currentPath == '/comprobantes' ? 'page' : null}">Entregas verificadas</a>
+                            </li>
+                        </th:block>
+
+                        <!-- Donante -->
+                        <th:block th:if="${session.userSession != null and session.userSession.isDonante()}">
+                            <li class="nav-item">
+                                <a class="nav-link" href="/donante" th:attr="aria-current=${currentPath == '/donante' ? 'page' : null}">Panel</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="/donante/donaciones" th:attr="aria-current=${currentPath == '/donante/donaciones' ? 'page' : null}">Donaciones</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="/donante/tracking" th:attr="aria-current=${currentPath == '/donante/tracking' ? 'page' : null}">Seguimiento</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="/donante/incentivos" th:attr="aria-current=${currentPath == '/donante/incentivos' ? 'page' : null}">Incentivos</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="/donante/entidades" th:attr="aria-current=${currentPath == '/donante/entidades' ? 'page' : null}">Entidades</a>
+                            </li>
+                        </th:block>
+
+                        <!-- Entidad Beneficiaria -->
+                        <th:block th:if="${session.userSession != null and session.userSession.isBeneficiaria()}">
+                            <li class="nav-item">
+                                <a class="nav-link" href="/beneficiaria" th:attr="aria-current=${currentPath == '/beneficiaria' ? 'page' : null}">Panel</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="/beneficiaria/necesidades" th:attr="aria-current=${currentPath == '/beneficiaria/necesidades' ? 'page' : null}">Necesidades</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="/beneficiaria/tracking" th:attr="aria-current=${currentPath == '/beneficiaria/tracking' ? 'page' : null}">Seguimiento</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="/comprobantes" th:attr="aria-current=${currentPath == '/comprobantes' ? 'page' : null}">Entregas</a>
+                            </li>
+                        </th:block>
+
+                        <!-- Chofer -->
+                        <th:block th:if="${session.userSession != null and session.userSession.isChofer()}">
+                            <li class="nav-item">
+                                <a class="nav-link" href="/chofer" th:attr="aria-current=${currentPath == '/chofer' ? 'page' : null}">Hoja de ruta</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="/comprobantes" th:attr="aria-current=${currentPath == '/comprobantes' ? 'page' : null}">Entregas verificadas</a>
+                            </li>
+                        </th:block>
+
+                        <!-- Administrador (1 sola fila limpia + popover Gestión) -->
+                        <th:block th:if="${session.userSession != null and session.userSession.isAdmin()}">
+                            <li class="nav-item">
+                                <a class="nav-link" href="/admin" th:attr="aria-current=${currentPath == '/admin' ? 'page' : null}">Resumen</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="/admin/matchmaking" th:attr="aria-current=${currentPath != null and #strings.startsWith(currentPath, '/admin/matchmaking') ? 'page' : null}">Matchmaking</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="/admin/camiones" th:attr="aria-current=${currentPath != null and #strings.startsWith(currentPath, '/admin/camiones') ? 'page' : null}">Flota</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="/admin/donaciones/nueva" th:attr="aria-current=${currentPath != null and #strings.startsWith(currentPath, '/admin/donaciones') ? 'page' : null}">Nueva donación</a>
+                            </li>
+                            <li class="nav-item">
+                                <button type="button"
+                                        class="nav-popover-trigger"
+                                        id="btnAdminGestion"
+                                        popovertarget="admin-gestion-menu"
+                                        popovertargetaction="toggle"
+                                        aria-controls="admin-gestion-menu"
+                                        aria-expanded="false"
+                                        th:attr="data-active=${currentPath != null and (#strings.startsWith(currentPath, '/admin/importar-csv') or #strings.startsWith(currentPath, '/admin/rankings') or #strings.startsWith(currentPath, '/admin/notificaciones') or currentPath == '/comprobantes') ? 'true' : null}">
+                                    <span>Gestión</span>
+                                    <i class="fa-solid fa-chevron-down" style="font-size: 0.65rem;" aria-hidden="true"></i>
+                                </button>
+                                <div id="admin-gestion-menu" class="dt-nav-popover dt-pop-start" popover="auto" data-trigger="btnAdminGestion">
+                                    <a href="/admin/importar-csv" class="dt-pop-item"
+                                       th:attr="aria-current=${currentPath != null and #strings.startsWith(currentPath, '/admin/importar-csv') ? 'page' : null}">
+                                        <i class="fa-solid fa-file-csv text-muted" aria-hidden="true"></i>Importar CSV
+                                    </a>
+                                    <a href="/admin/rankings" class="dt-pop-item"
+                                       th:attr="aria-current=${currentPath != null and #strings.startsWith(currentPath, '/admin/rankings') ? 'page' : null}">
+                                        <i class="fa-solid fa-ranking-star text-muted" aria-hidden="true"></i>Rankings
+                                    </a>
+                                    <a href="/admin/notificaciones" class="dt-pop-item"
+                                       th:attr="aria-current=${currentPath != null and #strings.startsWith(currentPath, '/admin/notificaciones') ? 'page' : null}">
+                                        <i class="fa-regular fa-bell text-muted" aria-hidden="true"></i>Comunicaciones
+                                    </a>
+                                    <div class="dt-pop-divider"></div>
+                                    <a href="/comprobantes" class="dt-pop-item"
+                                       th:attr="aria-current=${currentPath == '/comprobantes' ? 'page' : null}">
+                                        <i class="fa-solid fa-circle-check text-muted" aria-hidden="true"></i>Entregas verificadas
+                                    </a>
+                                </div>
+                            </li>
+                        </th:block>
+                    </ul>
+
+                    <!-- Acciones de sesión: Visitante -->
+                    <div class="d-flex align-items-center gap-2 pt-2 pt-lg-0" th:if="${session.userSession == null}">
+                        <a href="/login" class="nav-btn-ghost">Iniciar sesión</a>
+                        <a href="/registro" class="btn btn-dt-primary btn-sm px-3">Crear cuenta</a>
                     </div>
-                    <a href="/logout" class="btn btn-outline-light btn-sm">Salir</a>
+
+                    <!-- Acciones de sesión: Usuario autenticado -->
+                    <div class="d-flex align-items-center gap-2 pt-2 pt-lg-0" th:if="${session.userSession != null}">
+                        <a th:href="${session.userSession.isDonante() ? '/donante/notificaciones' : (session.userSession.isBeneficiaria() ? '/beneficiaria/notificaciones' : (session.userSession.isAdmin() ? '/admin/notificaciones' : '/chofer'))}"
+                           class="nav-icon-btn position-relative d-none d-lg-inline-flex"
+                           aria-label="Notificaciones"
+                           title="Notificaciones">
+                            <i class="fa-regular fa-bell" aria-hidden="true"></i>
+                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
+                                  style="font-size: 0.65rem;"
+                                  th:if="${notificacionesNoLeidasCount != null and notificacionesNoLeidasCount > 0}"
+                                  th:text="${notificacionesNoLeidasCount}">0</span>
+                        </a>
+
+                        <button type="button"
+                                class="nav-user-trigger"
+                                id="btnUserAccount"
+                                popovertarget="user-account-menu"
+                                popovertargetaction="toggle"
+                                aria-controls="user-account-menu"
+                                aria-expanded="false">
+                            <span class="nav-user-avatar" aria-hidden="true"
+                                  th:text="${session.userSession.nombreCompleto != null and !#strings.isEmpty(session.userSession.nombreCompleto) ? #strings.toUpperCase(#strings.substring(session.userSession.nombreCompleto, 0, 1)) : 'U'}">U</span>
+                            <span class="nav-user-name" th:text="${session.userSession.nombreCompleto}">Usuario</span>
+                            <i class="fa-solid fa-chevron-down" style="font-size: 0.65rem; opacity: 0.7;" aria-hidden="true"></i>
+                        </button>
+                        <div id="user-account-menu" class="dt-nav-popover dt-pop-end" popover="auto" data-trigger="btnUserAccount">
+                            <div class="dt-pop-header">
+                                <div class="fw-semibold small text-dark text-truncate" th:text="${session.userSession.nombreCompleto}">Usuario</div>
+                                <div class="text-muted text-truncate" style="font-size: 0.75rem;" th:text="${session.userSession.email}">usuario@donatrack.org</div>
+                                <span class="badge bg-light text-secondary border mt-1" style="font-size: 0.68rem;"
+                                      th:text="${session.userSession.role == 'ROLE_ADMIN' ? 'Administrador' : (session.userSession.role == 'ROLE_DONANTE' ? 'Donante' : (session.userSession.role == 'ROLE_CHOFER' ? 'Chofer' : 'Entidad Beneficiaria'))}">Rol</span>
+                            </div>
+                            <a th:href="${session.userSession.isDonante() ? '/donante/notificaciones' : (session.userSession.isBeneficiaria() ? '/beneficiaria/notificaciones' : (session.userSession.isAdmin() ? '/admin/notificaciones' : '/chofer'))}"
+                               class="dt-pop-item">
+                                <i class="fa-regular fa-bell text-muted" aria-hidden="true"></i>Notificaciones y preferencias
+                            </a>
+                            <a href="/comprobantes" class="dt-pop-item">
+                                <i class="fa-solid fa-circle-check text-muted" aria-hidden="true"></i>Entregas verificadas
+                            </a>
+                            <a href="/" class="dt-pop-item">
+                                <i class="fa-solid fa-house text-muted" aria-hidden="true"></i>Portada pública
+                            </a>
+                            <div class="dt-pop-divider"></div>
+                            <a href="/logout" class="dt-pop-item dt-pop-danger">
+                                <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>Cerrar sesión
+                            </a>
+                        </div>
+                    </div>
                 </div>
             </div>
-        </div>
-    </nav>
+        </nav>
+    </header>
 
     <!-- Main Content Body -->
-    <main class="py-4 flex-grow-1">
+    <main id="main-content" tabindex="-1" class="py-4 flex-grow-1">
         <div class="container" th:insert="${content}">
         </div>
     </main>
@@ -538,5 +922,74 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <!-- Leaflet JS for Maps -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Soporte progresivo para Popover API y posicionamiento de menús de navegación -->
+    <script>
+        (function () {
+            if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
+                const s = document.createElement('script');
+                s.type = 'module';
+                s.src = 'https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js';
+                document.head.appendChild(s);
+            }
+
+            const supportsAnchor = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('position-area', 'block-end');
+            document.querySelectorAll('.dt-nav-popover').forEach((pop) => {
+                const triggerId = pop.getAttribute('data-trigger');
+                const trigger = triggerId ? document.getElementById(triggerId) : null;
+                pop.addEventListener('toggle', (event) => {
+                    const isOpen = event.newState === 'open';
+                    if (trigger) {
+                        trigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+                    }
+                    if (isOpen && trigger && !supportsAnchor) {
+                        const rect = trigger.getBoundingClientRect();
+                        const popRect = pop.getBoundingClientRect();
+                        let top = rect.bottom + 6;
+                        if (top + popRect.height > window.innerHeight - 8) {
+                            top = Math.max(8, rect.top - popRect.height - 6);
+                        }
+                        let left = pop.classList.contains('dt-pop-end') ? (rect.right - popRect.width) : rect.left;
+                        left = Math.max(8, Math.min(left, window.innerWidth - popRect.width - 8));
+                        pop.style.top = top + 'px';
+                        pop.style.left = left + 'px';
+                        pop.style.right = 'auto';
+                    }
+                });
+            });
+        })();
+    </script>
+    <!-- Sincronización accesible aria-invalid con :user-invalid tras interacción -->
+    <script>
+        (function () {
+            const supportsUserInvalid = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('selector(:user-invalid)');
+            const syncAria = (el) => {
+                if (!el || !el.matches || !el.matches('input, select, textarea')) return;
+                if (el.type === 'hidden') return;
+                const invalid = supportsUserInvalid ? el.matches(':user-invalid') : (!el.validity.valid && el.dataset.interacted === 'true');
+                el.setAttribute('aria-invalid', invalid ? 'true' : 'false');
+                if (!supportsUserInvalid) {
+                    el.classList.toggle('user-invalid-fallback', invalid);
+                }
+            };
+            document.querySelectorAll('input:not([type="hidden"]), select, textarea').forEach((el) => {
+                if (!el.hasAttribute('aria-invalid')) el.setAttribute('aria-invalid', 'false');
+            });
+            document.addEventListener('blur', (e) => {
+                if (e.target && e.target.dataset) e.target.dataset.interacted = 'true';
+                syncAria(e.target);
+            }, true);
+            document.addEventListener('input', (e) => {
+                if (e.target && e.target.getAttribute && e.target.getAttribute('aria-invalid') === 'true') syncAria(e.target);
+            });
+            document.addEventListener('change', (e) => {
+                if (e.target && e.target.dataset) e.target.dataset.interacted = 'true';
+                syncAria(e.target);
+            }, true);
+            document.addEventListener('invalid', (e) => {
+                if (e.target && e.target.dataset) e.target.dataset.interacted = 'true';
+                syncAria(e.target);
+            }, true);
+        })();
+    </script>
 </body>
 </html>

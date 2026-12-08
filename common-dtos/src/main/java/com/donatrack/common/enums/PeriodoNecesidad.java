@@ -1,5 +1,7 @@
 package com.donatrack.common.enums;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+
 /**
  * Periodicidades estandarizadas para necesidades materiales de tipo RECURRENTE.
  */
@@ -27,6 +29,7 @@ public enum PeriodoNecesidad {
      * Normaliza un texto de periodicidad al valor del enum correspondiente.
      * Lanza IllegalArgumentException si no corresponde a ninguna periodicidad válida.
      */
+    @JsonCreator
     public static PeriodoNecesidad fromString(String raw) {
         if (raw == null || raw.isBlank()) {
             throw new IllegalArgumentException("La periodicidad no puede estar vacía para una necesidad recurrente.");

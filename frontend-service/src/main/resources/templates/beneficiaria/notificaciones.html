@@ -43,6 +43,43 @@
         <span th:text="${mensajeExito}">Operación exitosa</span>
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
     </div>
+    <div th:if="${mensajeError}" class="alert alert-danger alert-dismissible fade show py-2 small mb-3" role="alert">
+        <i class="fa-solid fa-circle-exclamation me-2"></i>
+        <span th:text="${mensajeError}">Error</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
+
+    <!-- Selector de canal preferido de notificaciones -->
+    <div class="card mb-4">
+        <div class="card-header bg-white py-3">
+            <h2 class="h6 fw-semibold mb-0">
+                <i class="fa-solid fa-sliders me-2 text-primary"></i>Preferencia de canal de notificaciones
+            </h2>
+            <p class="small text-muted mb-0 mt-1">Elegí por qué medio querés recibir los avisos de asignaciones, salida de camiones y arribo en puerta.</p>
+        </div>
+        <div class="card-body">
+            <form th:action="@{/beneficiaria/notificaciones/canal-preferido}" method="post" class="row g-3 align-items-end">
+                <input type="hidden" name="entidadId" th:value="${entidadId}">
+                <div class="col-md-5">
+                    <label class="form-label small fw-semibold" for="canalEntidad">Canal preferido</label>
+                    <select class="form-select form-select-sm" id="canalEntidad" name="canal" required>
+                        <option value="EMAIL" th:selected="${canalPreferidoActual == null or canalPreferidoActual == 'EMAIL'}">Correo electrónico (Email)</option>
+                        <option value="SMS" th:selected="${canalPreferidoActual == 'SMS'}">Mensaje de texto (SMS)</option>
+                        <option value="WHATSAPP" th:selected="${canalPreferidoActual == 'WHATSAPP'}">WhatsApp</option>
+                    </select>
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label small fw-semibold" for="contactoEntidad">Email o teléfono de destino</label>
+                    <input type="text" class="form-control form-control-sm" id="contactoEntidad" name="contacto"
+                           th:value="${contactoPreferidoActual}"
+                           placeholder="Ej. comedor@entidad.org o +5491155551234">
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-dt-primary btn-sm w-100">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <div class="card overflow-hidden mb-4">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -128,8 +165,12 @@
                                     <div><strong class="text-dark">Para:</strong> <span th:text="${n['destinatario']}"></span></div>
                                     <div><strong class="text-dark">Fecha:</strong> <span th:text="${n['timestamp'] != null ? (#strings.length(n['timestamp'].toString()) >= 19 ? #strings.substring(n['timestamp'].toString(), 0, 19).replace('T', ' ') : n['timestamp']) : 'Reciente'}"></span></div>
                                 </div>
-                                <div class="notif-content-render p-3" style="max-height: 500px; overflow-y: auto;"
-                                     th:utext="${n['mensaje'] != null ? n['mensaje'] : 'Sin contenido de mensaje registrado.'}">
+                                <div class="notif-content-render p-3">
+                                    <iframe class="w-100 border-0 rounded" style="min-height: 360px;"
+                                            sandbox=""
+                                            title="Contenido de la notificación"
+                                            th:attr="srcdoc=${n['mensaje'] != null ? n['mensaje'] : 'Sin contenido de mensaje registrado.'}">
+                                    </iframe>
                                 </div>
                             </div>
                             <div class="modal-footer bg-light border-top py-2">

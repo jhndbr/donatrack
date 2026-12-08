@@ -24,9 +24,12 @@ public class HttpVrpOptimizerClient implements RutaOptimizerClient {
 
     private final RestClient restClient;
     private final String vrpUrl;
+    private final String callbackBaseUrl;
 
-    public HttpVrpOptimizerClient(@Value("${donatrack.vrp.url:http://localhost:8085}") String vrpUrl) {
+    public HttpVrpOptimizerClient(@Value("${donatrack.vrp.url:http://localhost:5000}") String vrpUrl,
+                                  @Value("${donatrack.vrp.callback-base-url:http://localhost:8083}") String callbackBaseUrl) {
         this.vrpUrl = vrpUrl;
+        this.callbackBaseUrl = callbackBaseUrl != null ? callbackBaseUrl.replaceAll("/+$", "") : "http://localhost:8083";
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(3));
         factory.setReadTimeout(Duration.ofSeconds(5));
@@ -44,9 +47,9 @@ public class HttpVrpOptimizerClient implements RutaOptimizerClient {
         Map<String, Object> requestPayload = Map.of(
                 "loteId", loteId,
                 "camionId", camion != null ? camion.getId() : "CAMION-01",
-                "patente", camion != null ? camion.getPatente() : "AE789XY",
+                "patente", camion != null ? camion.getPatente() : "SIN-ASIGNAR",
                 "donacionIds", donacionIds,
-                "callbackUrl", "/api/v1/logistica/rutas/callback"
+                "callbackUrl", callbackBaseUrl + "/api/v1/logistica/rutas/callback"
         );
 
         return restClient.post()

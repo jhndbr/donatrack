@@ -43,18 +43,42 @@ public class RabbitMqIncentivosConfig {
     }
 
     @Bean
+    public DirectExchange deadLetterExchange() {
+        return new DirectExchange("donatrack.dlx", true, false);
+    }
+
+    @Bean
+    public Queue incentivosDlq() {
+        return QueueBuilder.durable("dlq.incentivos").build();
+    }
+
+    @Bean
+    public Binding bindIncentivosDlq(Queue incentivosDlq, DirectExchange deadLetterExchange) {
+        return BindingBuilder.bind(incentivosDlq).to(deadLetterExchange).with("dlq.incentivos");
+    }
+
+    @Bean
     public Queue incentivosDonacionesQueue() {
-        return QueueBuilder.durable(qIncentivosDonaciones).build();
+        return QueueBuilder.durable(qIncentivosDonaciones)
+                .withArgument("x-dead-letter-exchange", "donatrack.dlx")
+                .withArgument("x-dead-letter-routing-key", "dlq.incentivos")
+                .build();
     }
 
     @Bean
     public Queue incentivosEntregasQueue() {
-        return QueueBuilder.durable(qIncentivosEntregas).build();
+        return QueueBuilder.durable(qIncentivosEntregas)
+                .withArgument("x-dead-letter-exchange", "donatrack.dlx")
+                .withArgument("x-dead-letter-routing-key", "dlq.incentivos")
+                .build();
     }
 
     @Bean
     public Queue incentivosDonacionesRegistradasQueue() {
-        return QueueBuilder.durable(qIncentivosDonacionesRegistradas).build();
+        return QueueBuilder.durable(qIncentivosDonacionesRegistradas)
+                .withArgument("x-dead-letter-exchange", "donatrack.dlx")
+                .withArgument("x-dead-letter-routing-key", "dlq.incentivos")
+                .build();
     }
 
     @Bean

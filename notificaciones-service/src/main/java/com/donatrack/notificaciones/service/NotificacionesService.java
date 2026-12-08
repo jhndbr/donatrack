@@ -30,6 +30,7 @@ import java.util.Map;
  * relacional de envíos (CU-56, FT-07) y alertas prioritarias a administración ante incidencias operativas (CU-61, CU-45).
  */
 @Service
+@Transactional
 public class NotificacionesService {
 
     private static final Logger log = LoggerFactory.getLogger(NotificacionesService.class);
@@ -246,9 +247,7 @@ public class NotificacionesService {
         if (evento.getUsernameGenerado() != null && !evento.getUsernameGenerado().isBlank()) {
             detalles.put("Usuario de Acceso", evento.getUsernameGenerado());
         }
-        if (evento.getPasswordTemporal() != null && !evento.getPasswordTemporal().isBlank()) {
-            detalles.put("Contraseña Inicial", evento.getPasswordTemporal());
-        }
+        detalles.put("Acceso", "Ingresá con tu correo y la contraseña que definiste en el registro");
         detalles.put("Canal Notificación", canal.name());
 
         String contenido = formatearContenido(
@@ -549,6 +548,9 @@ public class NotificacionesService {
     }
 
     private String resolverDestinatario(CanalNotificacion canal, String contactoPreferido, String emailFallback) {
+        if (canal == CanalNotificacion.NINGUNO) {
+            return (emailFallback != null && !emailFallback.isBlank()) ? emailFallback : contactoPreferido;
+        }
         if (canal != CanalNotificacion.EMAIL && contactoPreferido != null && !contactoPreferido.isBlank()) {
             return contactoPreferido;
         }
@@ -565,7 +567,7 @@ public class NotificacionesService {
                                       Map<String, String> detalles,
                                       String botonTexto,
                                       String botonUrl) {
-        if (canal == CanalNotificacion.EMAIL) {
+        if (canal == CanalNotificacion.EMAIL || canal == CanalNotificacion.NINGUNO) {
             return templateService.generarPlantillaHtml(titulo, saludo, mensajePrincipal, detalles, botonTexto, botonUrl);
         } else {
             return templateService.generarTextoPlano(titulo, saludo, mensajePrincipal, detalles, botonUrl);

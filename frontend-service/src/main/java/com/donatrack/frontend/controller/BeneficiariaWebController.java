@@ -4,6 +4,7 @@ import com.donatrack.common.enums.PeriodoNecesidad;
 import com.donatrack.frontend.security.AuthInterceptor;
 import com.donatrack.frontend.security.UserSession;
 import com.donatrack.frontend.service.ApiClientService;
+import com.donatrack.frontend.service.TrackingVisibilityService;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -19,9 +20,12 @@ import java.util.Map;
 public class BeneficiariaWebController {
 
     private final ApiClientService apiClient;
+    private final TrackingVisibilityService trackingVisibilityService;
 
-    public BeneficiariaWebController(ApiClientService apiClient) {
+    public BeneficiariaWebController(ApiClientService apiClient,
+                                     TrackingVisibilityService trackingVisibilityService) {
         this.apiClient = apiClient;
+        this.trackingVisibilityService = trackingVisibilityService;
     }
 
     private Long resolveEntidadId(HttpSession session, Long paramEntidadId) {
@@ -174,15 +178,56 @@ public class BeneficiariaWebController {
                 .filter(n -> !Boolean.TRUE.equals(n.get("leida")))
                 .count();
 
+        String canalPreferidoActual = "EMAIL";
+        String contactoPreferidoActual = emailEntidad != null ? emailEntidad : "";
+        Map<String, Object> entidadActualNotif = entidades.stream()
+                .filter(e -> e.get("id") != null && resolvedId.equals(((Number) e.get("id")).longValue()))
+                .findFirst().orElse(Collections.emptyMap());
+        if (entidadActualNotif.get("canalNotificacionPreferido") != null) {
+            canalPreferidoActual = String.valueOf(entidadActualNotif.get("canalNotificacionPreferido"));
+        }
+        if (entidadActualNotif.get("contactoPreferido") != null && !String.valueOf(entidadActualNotif.get("contactoPreferido")).isBlank()) {
+            contactoPreferidoActual = String.valueOf(entidadActualNotif.get("contactoPreferido"));
+        } else if (!"EMAIL".equalsIgnoreCase(canalPreferidoActual) && entidadActualNotif.get("telefono") != null) {
+            contactoPreferidoActual = String.valueOf(entidadActualNotif.get("telefono"));
+        }
+
         model.addAttribute("entidadId", resolvedId);
         model.addAttribute("entidades", entidades);
         model.addAttribute("notificaciones", listaFinal);
         model.addAttribute("emailEntidad", emailEntidad);
+        model.addAttribute("canalPreferidoActual", canalPreferidoActual);
+        model.addAttribute("contactoPreferidoActual", contactoPreferidoActual);
         model.addAttribute("notificacionesNoLeidasVista", noLeidasEnLista);
         if (noLeidasEnLista > 0) {
             model.addAttribute("notificacionesNoLeidasCount", noLeidasEnLista);
         }
         return "beneficiaria/notificaciones";
+    }
+
+    @PostMapping("/notificaciones/canal-preferido")
+    public String actualizarCanalPreferido(@RequestParam("canal") String canal,
+                                           @RequestParam(value = "contacto", required = false) String contacto,
+                                           @RequestParam(value = "entidadId", required = false) Long entidadId,
+                                           HttpSession session,
+                                           RedirectAttributes redirectAttrs) {
+        Long resolvedId = resolveEntidadId(session, entidadId);
+        String canalNorm = (canal != null && !canal.isBlank()) ? canal.trim().toUpperCase() : "EMAIL";
+        if (!List.of("EMAIL", "SMS", "WHATSAPP").contains(canalNorm)) {
+            redirectAttrs.addFlashAttribute("mensajeError", "Canal de notificación inválido. Elegí Email, SMS o WhatsApp.");
+            return "redirect:/beneficiaria/notificaciones" + (entidadId != null ? "?entidadId=" + entidadId : "");
+        }
+        if (("SMS".equals(canalNorm) || "WHATSAPP".equals(canalNorm)) && (contacto == null || contacto.isBlank())) {
+            redirectAttrs.addFlashAttribute("mensajeError", "Para recibir notificaciones por " + canalNorm + " debés indicar un número de teléfono.");
+            return "redirect:/beneficiaria/notificaciones" + (entidadId != null ? "?entidadId=" + entidadId : "");
+        }
+        boolean ok = apiClient.actualizarContactoPreferidoEntidad(resolvedId, canalNorm, contacto);
+        if (ok) {
+            redirectAttrs.addFlashAttribute("mensajeExito", "Canal preferido de notificaciones de la entidad actualizado a " + canalNorm + ".");
+        } else {
+            redirectAttrs.addFlashAttribute("mensajeError", "No se pudo actualizar el canal de notificaciones de la entidad.");
+        }
+        return "redirect:/beneficiaria/notificaciones" + (entidadId != null ? "?entidadId=" + entidadId : "");
     }
 
     @PostMapping("/notificaciones/{id}/leer")
@@ -199,12 +244,17 @@ public class BeneficiariaWebController {
                                                   @RequestParam(value = "entidadId", required = false) Long entidadId,
                                                   HttpSession session,
                                                   RedirectAttributes redirectAttrs) {
-        String email = destinatario;
-        if ((email == null || email.isBlank()) && session != null) {
-            UserSession userSession = (UserSession) session.getAttribute(AuthInterceptor.SESSION_USER_KEY);
-            if (userSession != null) email = userSession.getEmail();
+        String email = null;
+        UserSession userSession = session != null ? (UserSession) session.getAttribute(AuthInterceptor.SESSION_USER_KEY) : null;
+        if (userSession != null && !userSession.isAdmin()) {
+            // Prevención de IDOR: la entidad solo puede marcar sus propias notificaciones
+            email = userSession.getEmail();
+        } else {
+            email = (destinatario != null && !destinatario.isBlank()) ? destinatario : (userSession != null ? userSession.getEmail() : null);
         }
-        apiClient.marcarTodasNotificacionesLeidas(email);
+        if (email != null && !email.isBlank()) {
+            apiClient.marcarTodasNotificacionesLeidas(email);
+        }
         redirectAttrs.addFlashAttribute("mensajeExito", "Todas las notificaciones de la entidad han sido marcadas como leídas.");
         return "redirect:/beneficiaria/notificaciones" + (entidadId != null ? "?entidadId=" + entidadId : "");
     }
@@ -494,9 +544,6 @@ public class BeneficiariaWebController {
                            @RequestParam(value = "donacionId", required = false) Long donacionId,
                            HttpSession session) {
         Long resolvedId = resolveEntidadId(session, entidadId);
-        List<Map<String, Object>> camiones = apiClient.listarCamiones();
-        List<Map<String, Object>> flotaEnVivo = apiClient.obtenerFlotaEnVivo();
-        List<Map<String, Object>> rutas = apiClient.listarRutas();
         List<Map<String, Object>> entidades = apiClient.listarEntidades();
         List<Map<String, Object>> todas = apiClient.listarDonaciones(null);
         Map<Object, String> estadoParadaPorDonacion = construirMapaEstadoParadas();
@@ -519,14 +566,15 @@ public class BeneficiariaWebController {
                 })
                 .toList();
 
+        // Visibilidad estricta: la entidad solo ve camiones con ruta EN_CURSO que llevan una donación hacia su sede
+        List<Map<String, Object>> flotaEnCamino = trackingVisibilityService.flotaVisibleParaEntidad(resolvedId, misDonaciones);
+
         model.addAttribute("entidadId", resolvedId);
         model.addAttribute("entidadActual", entidadActual);
         model.addAttribute("entidades", entidades);
         model.addAttribute("misDonaciones", misDonaciones);
         model.addAttribute("donacionIdSeleccionada", donacionId);
-        model.addAttribute("camiones", camiones);
-        model.addAttribute("flotaEnVivo", flotaEnVivo);
-        model.addAttribute("rutas", rutas);
+        model.addAttribute("flotaEnVivo", flotaEnCamino);
         model.addAttribute("estadoParadaPorDonacion", estadoParadaPorDonacion);
         return "beneficiaria/tracking";
     }

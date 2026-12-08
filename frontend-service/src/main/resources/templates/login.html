@@ -10,7 +10,7 @@
             <div class="card p-4">
                 <div class="mb-4">
                     <h1 class="h4 fw-bold mb-1">Iniciar sesión</h1>
-                    <p class="text-secondary small mb-0">Ingresa a tu cuenta de donante, entidad o administración.</p>
+                    <p class="text-secondary small mb-0">Ingresa a tu cuenta de donante, entidad, chofer o administración.</p>
                 </div>
 
                 <div th:if="${errorMensaje}" class="alert alert-danger py-2 small mb-3" role="alert">
@@ -31,12 +31,12 @@
 
                     <div class="mb-3">
                         <label for="loginUsername" class="form-label">Usuario o correo electrónico</label>
-                        <input type="text" id="loginUsername" name="username" class="form-control" placeholder="nombre@ejemplo.com" required autofocus>
+                        <input type="text" id="loginUsername" name="username" class="form-control" placeholder="nombre@ejemplo.com" autocomplete="username" required autofocus>
                     </div>
 
                     <div class="mb-4">
                         <label for="loginPassword" class="form-label">Contraseña</label>
-                        <input type="password" id="loginPassword" name="password" class="form-control" placeholder="••••••••" required>
+                        <input type="password" id="loginPassword" name="password" class="form-control" placeholder="••••••••" autocomplete="current-password" required>
                     </div>
 
                     <div class="d-grid mb-3">
@@ -44,11 +44,28 @@
                             Continuar
                         </button>
                     </div>
-
-                    <div class="text-center border-top pt-3">
-                        <span class="text-muted small">¿No tienes una cuenta? <a href="/registro" class="fw-medium text-decoration-none" style="color: var(--color-primary);">Crear cuenta</a></span>
-                    </div>
                 </form>
+
+                <div class="d-flex align-items-center my-3">
+                    <hr class="flex-grow-1 my-0">
+                    <span class="px-2 small text-muted">o ingresá con SSO</span>
+                    <hr class="flex-grow-1 my-0">
+                </div>
+
+                <div class="d-grid gap-2 mb-3">
+                    <a href="/oauth2/login?idp=google" class="btn btn-outline-secondary d-flex align-items-center justify-content-center gap-2 py-2">
+                        <i class="fa-brands fa-google text-danger" aria-hidden="true"></i>
+                        <span>Continuar con Google</span>
+                    </a>
+                    <a href="/oauth2/login" class="btn btn-light border d-flex align-items-center justify-content-center gap-2 py-2 small">
+                        <i class="fa-solid fa-shield-halved text-primary" aria-hidden="true"></i>
+                        <span>Iniciar sesión con Keycloak SSO</span>
+                    </a>
+                </div>
+
+                <div class="text-center border-top pt-3">
+                    <span class="text-muted small">¿No tienes una cuenta? <a href="/registro" class="fw-medium text-decoration-none" style="color: var(--color-primary);">Crear cuenta</a></span>
+                </div>
             </div>
         </div>
     </div>

@@ -5,7 +5,8 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 public enum CanalNotificacion {
     EMAIL,
     SMS,
-    WHATSAPP;
+    WHATSAPP,
+    NINGUNO;
 
     @JsonCreator
     public static CanalNotificacion fromString(String val) {
@@ -15,6 +16,9 @@ public enum CanalNotificacion {
         String upper = val.trim().toUpperCase();
         if ("TELEFONO".equals(upper) || "PHONE".equals(upper) || "CELULAR".equals(upper)) {
             return SMS;
+        }
+        if ("NONE".equals(upper) || "SOLO_PORTAL".equals(upper) || "SILENCIADO".equals(upper) || "DESACTIVADO".equals(upper)) {
+            return NINGUNO;
         }
         for (CanalNotificacion c : values()) {
             if (c.name().equals(upper)) {

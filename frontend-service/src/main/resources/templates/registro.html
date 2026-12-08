@@ -8,9 +8,22 @@
     <div class="row justify-content-center py-2">
         <div class="col-md-9 col-lg-7">
             <div class="card p-4 p-md-5">
-                <div class="mb-4">
+                <div class="mb-3">
                     <h1 class="h4 fw-bold mb-1">Crear una cuenta</h1>
-                    <p class="text-secondary small mb-0">Selecciona el tipo de perfil para registrarte en la plataforma.</p>
+                    <p class="text-secondary small mb-0">Elegí tu perfil para registrarte con correo y contraseña, o hacelo en un paso con Google.</p>
+                </div>
+
+                <!-- Registro rápido con Google SSO (sirve para los 3 perfiles) -->
+                <div class="d-grid mb-3">
+                    <a href="/oauth2/login?idp=google" class="btn btn-outline-secondary d-flex align-items-center justify-content-center gap-2 py-2">
+                        <i class="fa-brands fa-google text-danger" aria-hidden="true"></i>
+                        <span>Registrarse con Google (Donante, Empresa o Entidad)</span>
+                    </a>
+                </div>
+                <div class="d-flex align-items-center mb-4">
+                    <hr class="flex-grow-1 my-0">
+                    <span class="px-2 small text-muted">o completá el formulario</span>
+                    <hr class="flex-grow-1 my-0">
                 </div>
 
                 <div th:if="${mensajeError}" class="alert alert-danger py-2 small mb-3" role="alert">
@@ -54,14 +67,6 @@
                                     <input type="text" name="apellido" class="form-control" placeholder="Pérez" required>
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label">DNI / Documento <span class="text-danger">*</span></label>
-                                    <input type="text" name="dni" class="form-control" placeholder="35123456" required>
-                                </div>
-                                <div class="col-md-6">
-                                    <label class="form-label">Edad</label>
-                                    <input type="number" name="edad" class="form-control" placeholder="30" min="18" max="110">
-                                </div>
-                                <div class="col-md-6">
                                     <label class="form-label">Correo electrónico <span class="text-danger">*</span></label>
                                     <input type="email" name="email" class="form-control" placeholder="nombre@ejemplo.com" required>
                                 </div>
@@ -70,20 +75,55 @@
                                     <input type="password" name="password" class="form-control" placeholder="Mínimo 4 caracteres" required minlength="4">
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label">Teléfono / WhatsApp</label>
-                                    <input type="text" name="telefono" class="form-control" placeholder="+54 9 11 1234-5678">
+                                    <label class="form-label">Canal preferido de notificaciones</label>
+                                    <select name="medioPreferido" class="form-select">
+                                        <option value="EMAIL" selected>Correo electrónico (Email)</option>
+                                        <option value="WHATSAPP">WhatsApp</option>
+                                        <option value="SMS">SMS (Teléfono)</option>
+                                        <option value="NINGUNO">Solo en el portal</option>
+                                    </select>
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label">Dirección (Calle y altura)</label>
-                                    <div class="input-group">
-                                        <input type="text" id="dirDonante" name="direccion" class="form-control" placeholder="Av. Medrano 951, CABA"
-                                               oninput="onInputDireccionDebounced('dirDonante', 'feedbackDonante')"
-                                               onblur="validarDireccionFrontend('dirDonante', 'feedbackDonante')">
-                                        <button class="btn btn-outline-secondary" type="button" onclick="validarDireccionFrontend('dirDonante', 'feedbackDonante')" title="Verificar domicilio">
-                                            Verificar
-                                        </button>
-                                    </div>
-                                    <div id="feedbackDonante" class="mt-1"></div>
+                                    <label class="form-label">Teléfono / WhatsApp <span class="text-muted fw-normal">(opcional)</span></label>
+                                    <input type="text" name="telefono" class="form-control" placeholder="+54 9 11 1234-5678">
+                                </div>
+                                <div class="col-12">
+                                    <details class="border rounded-3 p-3 bg-light">
+                                        <summary class="small fw-medium text-secondary" style="cursor: pointer;">
+                                            Datos opcionales del donante (DNI, edad, género y dirección)
+                                        </summary>
+                                        <div class="row g-3 mt-1">
+                                            <div class="col-md-4">
+                                                <label class="form-label">DNI <span class="text-muted fw-normal">(opcional)</span></label>
+                                                <input type="text" name="dni" class="form-control" placeholder="35123456">
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label class="form-label">Edad <span class="text-muted fw-normal">(opcional)</span></label>
+                                                <input type="number" name="edad" class="form-control" placeholder="30" min="18" max="110">
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label class="form-label">Género</label>
+                                                <select name="genero" class="form-select">
+                                                    <option value="No especificado" selected>Prefiero no decir</option>
+                                                    <option value="Femenino">Femenino</option>
+                                                    <option value="Masculino">Masculino</option>
+                                                    <option value="Otro">Otro</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-12">
+                                                <label class="form-label">Dirección <span class="text-muted fw-normal">(opcional)</span></label>
+                                                <div class="input-group">
+                                                    <input type="text" id="dirDonante" name="direccion" class="form-control" placeholder="Av. Medrano 951, CABA"
+                                                           oninput="onInputDireccionDebounced('dirDonante', 'feedbackDonante')"
+                                                           onblur="validarDireccionFrontend('dirDonante', 'feedbackDonante')">
+                                                    <button class="btn btn-outline-secondary" type="button" onclick="validarDireccionFrontend('dirDonante', 'feedbackDonante')" title="Verificar domicilio">
+                                                        Verificar
+                                                    </button>
+                                                </div>
+                                                <div id="feedbackDonante" class="mt-1"></div>
+                                            </div>
+                                        </div>
+                                    </details>
                                 </div>
                                 <div class="col-12 mt-4">
                                     <button type="submit" class="btn btn-dt-primary w-100 py-2">
@@ -128,15 +168,24 @@
                                     <input type="password" name="password" class="form-control" placeholder="Mínimo 4 caracteres" required minlength="4">
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label">Teléfono de contacto</label>
+                                    <label class="form-label">Teléfono de contacto <span class="text-muted fw-normal">(opcional)</span></label>
                                     <input type="text" name="telefono" class="form-control" placeholder="+54 11 4000-0000">
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label">Representante</label>
-                                    <input type="text" name="representante" class="form-control" placeholder="Nombre y cargo">
+                                    <label class="form-label">Representante(s) habilitados</label>
+                                    <input type="text" name="representante" class="form-control" placeholder="Carla Méndez, Diego Torres">
                                 </div>
-                                <div class="col-12">
-                                    <label class="form-label">Dirección de planta o depósito</label>
+                                <div class="col-md-6">
+                                    <label class="form-label">Canal preferido de notificaciones</label>
+                                    <select name="medioPreferido" class="form-select">
+                                        <option value="EMAIL" selected>Correo electrónico (Email)</option>
+                                        <option value="WHATSAPP">WhatsApp</option>
+                                        <option value="SMS">SMS</option>
+                                        <option value="NINGUNO">Solo en el portal</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Dirección <span class="text-muted fw-normal">(opcional)</span></label>
                                     <div class="input-group">
                                         <input type="text" id="dirJuridica" name="direccion" class="form-control" placeholder="Bouchard 680, CABA"
                                                oninput="onInputDireccionDebounced('dirJuridica', 'feedbackJuridica')"
@@ -187,6 +236,18 @@
                                 <div class="col-md-6">
                                     <label class="form-label">Contraseña <span class="text-danger">*</span></label>
                                     <input type="password" name="password" class="form-control" placeholder="Mínimo 4 caracteres" required minlength="4">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Otros correos de representantes <span class="text-muted fw-normal">(opcional)</span></label>
+                                    <input type="text" name="emailsAdicionales" class="form-control" placeholder="rep2@entidad.org, rep3@entidad.org">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Canal preferido de notificaciones</label>
+                                    <select name="medioPreferido" class="form-select">
+                                        <option value="EMAIL" selected>Correo electrónico (Email)</option>
+                                        <option value="WHATSAPP">WhatsApp</option>
+                                        <option value="SMS">SMS</option>
+                                    </select>
                                 </div>
                                 <div class="col-12 mt-4">
                                     <button type="submit" class="btn btn-dt-primary w-100 py-2">
@@ -263,11 +324,19 @@
                 if (data.nomenclatura) {
                     input.value = data.nomenclatura;
                 }
-                feedback.innerHTML = `<div class="small text-success mt-1"><i class="fa-solid fa-check me-1"></i>Dirección verificada: ${data.nomenclatura || dir}</div>`;
+                feedback.replaceChildren();
+                const okDiv = document.createElement('div');
+                okDiv.className = 'small text-success mt-1';
+                okDiv.textContent = '✓ Dirección verificada: ' + (data.nomenclatura || dir);
+                feedback.appendChild(okDiv);
             } else {
                 input.classList.remove('is-valid');
                 input.classList.add('is-invalid');
-                feedback.innerHTML = `<div class="small text-danger mt-1"><i class="fa-solid fa-circle-exclamation me-1"></i>${data.mensajeValidacion || 'Indique calle y altura válidas.'}</div>`;
+                feedback.replaceChildren();
+                const errDiv = document.createElement('div');
+                errDiv.className = 'small text-danger mt-1';
+                errDiv.textContent = '⚠ ' + (data.mensajeValidacion || 'Indique calle y altura válidas.');
+                feedback.appendChild(errDiv);
             }
         } catch (err) {
             feedback.innerHTML = '';

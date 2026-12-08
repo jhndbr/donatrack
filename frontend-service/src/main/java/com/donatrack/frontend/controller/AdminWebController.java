@@ -38,11 +38,19 @@ public class AdminWebController {
         List<Map<String, Object>> camiones = apiClient.listarCamiones();
         List<Map<String, Object>> entidades = apiClient.listarEntidades();
         List<Map<String, Object>> donantes = apiClient.listarDonantes();
+        List<Map<String, Object>> flotaEnVivo = apiClient.obtenerFlotaEnVivo();
+        List<Map<String, Object>> rutas = apiClient.listarRutas();
+        List<Map<String, Object>> rutasActivas = rutas != null ? rutas.stream()
+                .filter(r -> "EN_CURSO".equals(r.get("estado")) || "PLANIFICADA".equals(r.get("estado")))
+                .toList() : List.of();
 
         model.addAttribute("totalDonaciones", donaciones.size());
         model.addAttribute("totalCamiones", camiones.size());
+        model.addAttribute("totalChoferes", authService != null ? authService.listarChoferes().size() : 0);
         model.addAttribute("totalEntidades", entidades.size());
         model.addAttribute("totalDonantes", donantes.size());
+        model.addAttribute("flotaEnVivo", (flotaEnVivo != null && !flotaEnVivo.isEmpty()) ? flotaEnVivo : camiones);
+        model.addAttribute("rutasActivas", rutasActivas);
         model.addAttribute("donacionesPendientes", donaciones.stream()
                 .filter(d -> "EN_DEPOSITO".equals(d.get("estado")))
                 .toList());
@@ -54,10 +62,180 @@ public class AdminWebController {
     }
 
     @GetMapping("/camiones")
-    public String camiones(Model model) {
+    public String camiones(Model model,
+                           @RequestParam(value = "tab", required = false) String tab) {
         List<Map<String, Object>> lista = apiClient.listarCamiones();
+        List<Map<String, String>> choferesBase = authService != null ? authService.listarChoferes() : List.of();
+        List<Map<String, Object>> choferes = choferesBase.stream().map(ch -> {
+            Map<String, Object> item = new java.util.HashMap<>(ch);
+            String usuario = ch.get("usuario");
+            List<String> patentesAsignadas = lista.stream()
+                    .filter(c -> usuario != null && usuario.equalsIgnoreCase(String.valueOf(c.get("choferUsuario"))))
+                    .map(c -> String.valueOf(c.get("patente")))
+                    .toList();
+            item.put("patentesAsignadas", patentesAsignadas);
+            return item;
+        }).toList();
+
+        long camionesActivos = lista.stream()
+                .filter(c -> c.get("activo") == null || Boolean.TRUE.equals(c.get("activo")))
+                .count();
+        long camionesSinChofer = lista.stream()
+                .filter(c -> c.get("choferUsuario") == null || String.valueOf(c.get("choferUsuario")).isBlank())
+                .count();
+        long choferesSinCamion = choferes.stream()
+                .filter(ch -> ch.get("patentesAsignadas") instanceof List<?> pats && pats.isEmpty())
+                .count();
+
+        if (!model.containsAttribute("activeTab")) {
+            String activeTab = "choferes".equalsIgnoreCase(tab) ? "choferes" : "camiones";
+            model.addAttribute("activeTab", activeTab);
+        }
+
         model.addAttribute("camiones", lista);
+        model.addAttribute("choferes", choferes);
+        model.addAttribute("camionesActivos", camionesActivos);
+        model.addAttribute("camionesSinChofer", camionesSinChofer);
+        model.addAttribute("choferesSinCamion", choferesSinCamion);
         return "admin/camiones";
+    }
+
+    @PostMapping("/choferes")
+    public String registrarChoferIndependiente(@RequestParam("choferNombre") String choferNombre,
+                                                @RequestParam("choferUsuario") String choferUsuario,
+                                                @RequestParam(value = "choferPassword", required = false) String choferPassword,
+                                                @RequestParam(value = "camionId", required = false) String camionId,
+                                                RedirectAttributes redirectAttrs) {
+        String nombreNorm = choferNombre != null ? choferNombre.trim() : "";
+        String usuarioNorm = choferUsuario != null ? choferUsuario.trim().toLowerCase() : "";
+        redirectAttrs.addFlashAttribute("activeTab", "choferes");
+        if (nombreNorm.isBlank() || usuarioNorm.isBlank()) {
+            redirectAttrs.addFlashAttribute("mensajeError",
+                    "Debe ingresar el nombre completo y el usuario o correo electrónico del chofer.");
+            return "redirect:/admin/camiones";
+        }
+
+        String passwordFinal = (choferPassword != null && !choferPassword.isBlank())
+                ? choferPassword.trim()
+                : "chofer123";
+
+        if (authService != null) {
+            authService.registrarChofer(usuarioNorm, passwordFinal, nombreNorm);
+        }
+
+        String detalleAsignacion = "";
+        if (camionId != null && !camionId.isBlank()) {
+            List<Map<String, Object>> camiones = apiClient.listarCamiones();
+            Map<String, Object> camionEncontrado = camiones.stream()
+                    .filter(c -> camionId.equals(String.valueOf(c.get("id"))) || camionId.equalsIgnoreCase(String.valueOf(c.get("patente"))))
+                    .findFirst()
+                    .orElse(null);
+            if (camionEncontrado != null) {
+                Map<String, Object> body = new java.util.HashMap<>();
+                body.put("patente", camionEncontrado.get("patente"));
+                if (camionEncontrado.get("marcaModelo") != null) body.put("marcaModelo", camionEncontrado.get("marcaModelo"));
+                body.put("capacidadVolumenM3", camionEncontrado.get("capacidadVolumenM3"));
+                body.put("alturaM", camionEncontrado.get("alturaM"));
+                body.put("capacidadPesoKg", camionEncontrado.get("capacidadPesoKg"));
+                body.put("choferNombre", nombreNorm);
+                body.put("choferUsuario", usuarioNorm);
+                if (apiClient.actualizarCamion(String.valueOf(camionEncontrado.get("id") != null ? camionEncontrado.get("id") : camionId), body)) {
+                    detalleAsignacion = " y asignado al camión " + camionEncontrado.get("patente");
+                }
+            }
+        }
+
+        redirectAttrs.addFlashAttribute("mensajeExito",
+                "Chofer " + nombreNorm + " registrado" + detalleAsignacion + ". Credenciales para /login → Usuario: "
+                        + usuarioNorm + " | Contraseña: " + passwordFinal);
+        redirectAttrs.addFlashAttribute("credencialesCopia", "Usuario: " + usuarioNorm + " | Contraseña: " + passwordFinal);
+        return "redirect:/admin/camiones";
+    }
+
+    @PostMapping("/choferes/password")
+    public String cambiarPasswordChofer(@RequestParam("usuario") String usuario,
+                                        @RequestParam("nuevaPassword") String nuevaPassword,
+                                        RedirectAttributes redirectAttrs) {
+        redirectAttrs.addFlashAttribute("activeTab", "choferes");
+        String usuarioNorm = usuario != null ? usuario.trim().toLowerCase() : "";
+        String passNorm = nuevaPassword != null ? nuevaPassword.trim() : "";
+        if (usuarioNorm.isBlank() || passNorm.isBlank()) {
+            redirectAttrs.addFlashAttribute("mensajeError", "Debe indicar un usuario válido y la nueva contraseña.");
+            return "redirect:/admin/camiones";
+        }
+        if (authService != null && authService.existeChofer(usuarioNorm)) {
+            String nombreExistente = authService.listarChoferes().stream()
+                    .filter(ch -> usuarioNorm.equals(ch.get("usuario")))
+                    .map(ch -> ch.get("nombre"))
+                    .findFirst()
+                    .orElse(null);
+            authService.registrarChofer(usuarioNorm, passNorm, nombreExistente);
+            redirectAttrs.addFlashAttribute("mensajeExito",
+                    "Contraseña actualizada para " + usuarioNorm + ".");
+            redirectAttrs.addFlashAttribute("credencialesCopia", "Usuario: " + usuarioNorm + " | Contraseña: " + passNorm);
+        } else {
+            redirectAttrs.addFlashAttribute("mensajeError", "No se encontró el chofer " + usuarioNorm + ".");
+        }
+        return "redirect:/admin/camiones";
+    }
+
+    @PostMapping("/choferes/eliminar")
+    public String eliminarChofer(@RequestParam("usuario") String usuario,
+                                 RedirectAttributes redirectAttrs) {
+        redirectAttrs.addFlashAttribute("activeTab", "choferes");
+        boolean ok = authService != null && authService.eliminarChofer(usuario);
+        if (ok) {
+            redirectAttrs.addFlashAttribute("mensajeExito", "Cuenta de chofer " + usuario + " revocada correctamente.");
+        } else {
+            redirectAttrs.addFlashAttribute("mensajeError", "No se pudo revocar la cuenta " + usuario + " (puede ser una cuenta base protegida o inexistente).");
+        }
+        return "redirect:/admin/camiones";
+    }
+
+    @PostMapping("/camiones/{id}/asignar-chofer")
+    public String asignarChoferACamion(@PathVariable("id") String id,
+                                       @RequestParam("choferUsuario") String choferUsuario,
+                                       RedirectAttributes redirectAttrs) {
+        redirectAttrs.addFlashAttribute("activeTab", "camiones");
+        String usuarioNorm = choferUsuario != null ? choferUsuario.trim().toLowerCase() : "";
+        if (usuarioNorm.isBlank()) {
+            redirectAttrs.addFlashAttribute("mensajeError", "Seleccione un chofer de la lista para asignar.");
+            return "redirect:/admin/camiones";
+        }
+        List<Map<String, Object>> camiones = apiClient.listarCamiones();
+        Map<String, Object> camion = camiones.stream()
+                .filter(c -> id.equals(String.valueOf(c.get("id"))) || id.equalsIgnoreCase(String.valueOf(c.get("patente"))))
+                .findFirst()
+                .orElse(null);
+        if (camion == null) {
+            redirectAttrs.addFlashAttribute("mensajeError", "No se encontró el camión seleccionado.");
+            return "redirect:/admin/camiones";
+        }
+
+        String nombreChofer = (authService != null ? authService.listarChoferes() : List.<Map<String, String>>of()).stream()
+                .filter(ch -> usuarioNorm.equalsIgnoreCase(ch.get("usuario")))
+                .map(ch -> ch.get("nombre"))
+                .findFirst()
+                .orElse(usuarioNorm);
+
+        Map<String, Object> body = new java.util.HashMap<>();
+        body.put("patente", camion.get("patente"));
+        if (camion.get("marcaModelo") != null) body.put("marcaModelo", camion.get("marcaModelo"));
+        body.put("capacidadVolumenM3", camion.get("capacidadVolumenM3"));
+        body.put("alturaM", camion.get("alturaM"));
+        body.put("capacidadPesoKg", camion.get("capacidadPesoKg"));
+        body.put("choferNombre", nombreChofer);
+        body.put("choferUsuario", usuarioNorm);
+
+        String targetId = camion.get("id") != null ? String.valueOf(camion.get("id")) : id;
+        if (apiClient.actualizarCamion(targetId, body)) {
+            redirectAttrs.addFlashAttribute("mensajeExito",
+                    "Chofer " + nombreChofer + " asignado a la unidad " + camion.get("patente") + ".");
+        } else {
+            redirectAttrs.addFlashAttribute("mensajeError",
+                    "No se pudo asignar el chofer al camión " + camion.get("patente") + ".");
+        }
+        return "redirect:/admin/camiones";
     }
 
     @PostMapping("/camiones")
@@ -70,16 +248,22 @@ public class AdminWebController {
                                   @RequestParam(value = "choferUsuario", required = false) String choferUsuario,
                                   @RequestParam(value = "choferPassword", required = false) String choferPassword,
                                   RedirectAttributes redirectAttrs) {
-        String patenteNorm = patente != null ? patente.trim().toUpperCase() : "";
-        String usuarioFinal = (choferUsuario != null && !choferUsuario.isBlank())
+        redirectAttrs.addFlashAttribute("activeTab", "camiones");
+        String patenteNorm = patente != null ? patente.trim().toUpperCase().replaceAll("\\s+", "") : "";
+        String usuarioNorm = (choferUsuario != null && !choferUsuario.isBlank())
                 ? choferUsuario.trim().toLowerCase()
-                : "chofer." + patenteNorm.toLowerCase().replaceAll("[^a-z0-9]", "") + "@donatrack.org";
-        String passwordFinal = (choferPassword != null && !choferPassword.isBlank())
-                ? choferPassword.trim()
-                : "chofer123";
-        String nombreFinal = (choferNombre != null && !choferNombre.isBlank())
+                : null;
+        String nombreNorm = (choferNombre != null && !choferNombre.isBlank())
                 ? choferNombre.trim()
-                : "Chofer " + patenteNorm;
+                : null;
+
+        if (usuarioNorm != null && nombreNorm == null && authService != null) {
+            nombreNorm = authService.listarChoferes().stream()
+                    .filter(ch -> usuarioNorm.equalsIgnoreCase(ch.get("usuario")))
+                    .map(ch -> ch.get("nombre"))
+                    .findFirst()
+                    .orElse("Chofer " + patenteNorm);
+        }
 
         Map<String, Object> body = new java.util.HashMap<>();
         body.put("patente", patenteNorm);
@@ -87,16 +271,28 @@ public class AdminWebController {
         body.put("capacidadVolumenM3", capacidadVolumenM3);
         body.put("alturaM", alturaM);
         body.put("capacidadPesoKg", capacidadPesoKg);
-        body.put("choferNombre", nombreFinal);
-        body.put("choferUsuario", usuarioFinal);
+        if (nombreNorm != null) body.put("choferNombre", nombreNorm);
+        if (usuarioNorm != null) body.put("choferUsuario", usuarioNorm);
 
         boolean ok = apiClient.registrarCamion(body);
         if (ok) {
-            if (authService != null) {
-                authService.registrarChofer(usuarioFinal, passwordFinal, nombreFinal);
+            if (usuarioNorm != null && authService != null) {
+                boolean choferExistente = authService.existeChofer(usuarioNorm);
+                boolean passwordExplicita = choferPassword != null && !choferPassword.isBlank();
+                String passwordFinal = passwordExplicita ? choferPassword.trim() : "chofer123";
+                if (!choferExistente || passwordExplicita) {
+                    authService.registrarChofer(usuarioNorm, passwordFinal, nombreNorm);
+                    redirectAttrs.addFlashAttribute("mensajeExito",
+                            "Camión " + patenteNorm + " registrado. Cuenta de chofer lista — Usuario: " + usuarioNorm + " | Contraseña: " + passwordFinal);
+                    redirectAttrs.addFlashAttribute("credencialesCopia", "Usuario: " + usuarioNorm + " | Contraseña: " + passwordFinal);
+                } else {
+                    redirectAttrs.addFlashAttribute("mensajeExito",
+                            "Camión " + patenteNorm + " registrado y vinculado al chofer " + (nombreNorm != null ? nombreNorm : usuarioNorm) + ".");
+                }
+            } else {
+                redirectAttrs.addFlashAttribute("mensajeExito",
+                        "Camión " + patenteNorm + " registrado correctamente. Podés asignarle un chofer desde la tabla cuando quieras.");
             }
-            redirectAttrs.addFlashAttribute("mensajeExito",
-                    "Camión " + patenteNorm + " registrado. Cuenta de chofer creada — Usuario: " + usuarioFinal + " | Contraseña: " + passwordFinal);
         } else {
             redirectAttrs.addFlashAttribute("mensajeError",
                     "No se pudo registrar el camión " + patenteNorm + ". Verifique el formato de patente (6 a 10 caracteres alfanuméricos, ej. AE789XY) o si ya existe.");
@@ -131,27 +327,39 @@ public class AdminWebController {
                                    @RequestParam(value = "estado", required = false) String estado,
                                    RedirectAttributes redirectAttrs) {
         Map<String, Object> body = new java.util.HashMap<>();
-        if (patente != null && !patente.isBlank()) body.put("patente", patente);
-        if (marcaModelo != null && !marcaModelo.isBlank()) body.put("marcaModelo", marcaModelo);
+        String patenteNorm = (patente != null && !patente.isBlank()) ? patente.trim().toUpperCase().replaceAll("\\s+", "") : null;
+        String usuarioNorm = (choferUsuario != null && !choferUsuario.isBlank()) ? choferUsuario.trim().toLowerCase() : null;
+        String nombreNorm = (choferNombre != null && !choferNombre.isBlank()) ? choferNombre.trim() : null;
+
+        if (patenteNorm != null) body.put("patente", patenteNorm);
+        if (marcaModelo != null && !marcaModelo.isBlank()) body.put("marcaModelo", marcaModelo.trim());
         if (capacidadVolumenM3 != null) body.put("capacidadVolumenM3", capacidadVolumenM3);
         if (alturaM != null) body.put("alturaM", alturaM);
         if (capacidadPesoKg != null) body.put("capacidadPesoKg", capacidadPesoKg);
-        if (choferNombre != null && !choferNombre.isBlank()) body.put("choferNombre", choferNombre);
-        if (choferUsuario != null && !choferUsuario.isBlank()) body.put("choferUsuario", choferUsuario);
+        if (nombreNorm != null) body.put("choferNombre", nombreNorm);
+        if (usuarioNorm != null) body.put("choferUsuario", usuarioNorm);
         if (activo != null) body.put("activo", activo);
         if (estado != null && !estado.isBlank()) body.put("estado", estado);
 
         boolean ok = apiClient.actualizarCamion(id, body);
         if (ok) {
-            if (authService != null && choferUsuario != null && !choferUsuario.isBlank()
-                    && choferPassword != null && !choferPassword.isBlank()) {
-                authService.registrarChofer(choferUsuario, choferPassword, choferNombre);
+            String detalleCredenciales = "";
+            if (authService != null && usuarioNorm != null) {
+                boolean tienePasswordNueva = choferPassword != null && !choferPassword.isBlank();
+                if (tienePasswordNueva) {
+                    authService.registrarChofer(usuarioNorm, choferPassword.trim(), nombreNorm);
+                    detalleCredenciales = " Credenciales de chofer actualizadas (" + usuarioNorm + ").";
+                } else if (!authService.existeChofer(usuarioNorm)) {
+                    authService.registrarChofer(usuarioNorm, "chofer123", nombreNorm);
+                    detalleCredenciales = " Cuenta de chofer creada — Usuario: " + usuarioNorm + " | Contraseña: chofer123.";
+                }
             }
             String estadoTxt = Boolean.TRUE.equals(activo) ? "reactivado"
                     : (Boolean.FALSE.equals(activo) ? "desactivado" : "actualizado");
-            redirectAttrs.addFlashAttribute("mensajeExito", "Camión " + (patente != null ? patente : id) + " " + estadoTxt + " exitosamente.");
+            redirectAttrs.addFlashAttribute("mensajeExito",
+                    "Camión " + (patenteNorm != null ? patenteNorm : id) + " " + estadoTxt + " exitosamente." + detalleCredenciales);
         } else {
-            redirectAttrs.addFlashAttribute("mensajeError", "No se pudo actualizar el camión " + (patente != null ? patente : id) + ". Verifique si tiene rutas activas.");
+            redirectAttrs.addFlashAttribute("mensajeError", "No se pudo actualizar el camión " + (patenteNorm != null ? patenteNorm : id) + ". Verifique si tiene rutas activas.");
         }
         return "redirect:/admin/camiones";
     }
@@ -323,7 +531,13 @@ public class AdminWebController {
         }
 
         if (creado != null) {
-            redirectAttrs.addFlashAttribute("mensajeExito", "Donante registrado exitosamente en el sistema.");
+            if (authService != null && email != null && !email.isBlank()) {
+                String nombreDisplay = "JURIDICA".equalsIgnoreCase(tipoDonante)
+                        ? (razonSocial != null ? razonSocial : "Organización Donante")
+                        : ((nombre != null ? nombre : "Donante") + " " + (apellido != null ? apellido : "")).trim();
+                authService.registrarCredencial(email, "donante123", nombreDisplay, "ROLE_DONANTE");
+            }
+            redirectAttrs.addFlashAttribute("mensajeExito", "Donante registrado exitosamente y sincronizado con Keycloak (clave inicial: donante123).");
         } else {
             redirectAttrs.addFlashAttribute("mensajeError", "No se pudo registrar el donante. Verifique los datos.");
         }
@@ -377,8 +591,12 @@ public class AdminWebController {
             listaBienes.add(bien);
         }
 
-        apiClient.crearDonacionSegmentada(donanteId, listaBienes);
-        redirectAttrs.addFlashAttribute("mensajeExito", "Carga de donación registrada y segmentada en depósito (" + listaBienes.size() + " ítem(s)).");
+        boolean ok = apiClient.crearDonacionSegmentada(donanteId, listaBienes);
+        if (ok) {
+            redirectAttrs.addFlashAttribute("mensajeExito", "Carga de donación registrada y segmentada en depósito (" + listaBienes.size() + " ítem(s)).");
+        } else {
+            redirectAttrs.addFlashAttribute("mensajeError", "No se pudo registrar la donación en el servicio de donaciones. Verifique los datos ingresados.");
+        }
         return "redirect:/admin";
     }
 

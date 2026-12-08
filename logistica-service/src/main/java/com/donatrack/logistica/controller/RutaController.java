@@ -10,9 +10,13 @@ import com.donatrack.logistica.service.LogisticaService;
 import com.donatrack.logistica.service.PlanificacionRutasService;
 import com.donatrack.logistica.service.RecorridoService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.List;
 import java.util.Map;
 
@@ -26,6 +30,9 @@ public class RutaController {
     private final PlanificacionRutasService planificacionRutasService;
     private final RecorridoService recorridoService;
     private final EntregaService entregaService;
+
+    @Value("${donatrack.vrp.callback-secret:}")
+    private String callbackSecret = "";
 
     public RutaController(RutaRepository rutaRepository,
                            EntregaRepository entregaRepository,
@@ -102,9 +109,20 @@ public class RutaController {
 
     /**
      * Webhook de callback invocado por el optimizador VRP (CU-38).
+     * Si donatrack.vrp.callback-secret está configurado, exige el header X-Callback-Secret.
      */
     @PostMapping("/callback")
-    public ResponseEntity<Map<String, Object>> callbackPlanificador(@RequestBody PlanificadorCallbackDto callbackDto) {
+    public ResponseEntity<Map<String, Object>> callbackPlanificador(
+            @RequestHeader(value = "X-Callback-Secret", required = false) String receivedSecret,
+            @RequestBody PlanificadorCallbackDto callbackDto) {
+        if (callbackSecret != null && !callbackSecret.isBlank()) {
+            if (receivedSecret == null || !MessageDigest.isEqual(
+                    callbackSecret.getBytes(StandardCharsets.UTF_8),
+                    receivedSecret.getBytes(StandardCharsets.UTF_8))) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(Map.of("status", "UNAUTHORIZED", "message", "X-Callback-Secret inválido o ausente"));
+            }
+        }
         if (planificacionRutasService != null) {
             Map<String, Object> resultado = planificacionRutasService.procesarCallback(callbackDto);
             return ResponseEntity.ok(resultado);

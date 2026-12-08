@@ -87,6 +87,81 @@
 
     <!-- Detalle de la Ruta Activa -->
     <div th:if="${rutaActiva != null}">
+        <!-- Barra de etapas del recorrido (Depósito Central → Reparto → Cierre) -->
+        <div class="card p-3 mb-4">
+            <div class="row g-2 small">
+                <div class="col-md-4">
+                    <div class="p-2 rounded-2 border h-100"
+                         th:classappend="${rutaActiva['estado'] == 'PLANIFICADA' ? 'bg-light border-primary' : 'bg-light border-success-subtle'}">
+                        <div class="fw-semibold text-dark">
+                            <i th:class="${rutaActiva['estado'] == 'PLANIFICADA' ? 'fa-solid fa-warehouse text-primary me-1' : 'fa-solid fa-circle-check text-success me-1'}" aria-hidden="true"></i>
+                            1. Retiro en Depósito Central
+                        </div>
+                        <div class="text-muted mt-1" style="font-size: 0.78rem;">
+                            Cargá los lotes preparados en Av. Medrano 951 y confirmá la salida del camión.
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="p-2 rounded-2 border h-100"
+                         th:classappend="${rutaActiva['estado'] == 'EN_CURSO' ? 'bg-light border-primary' : (rutaActiva['estado'] == 'FINALIZADA' ? 'bg-light border-success-subtle' : '')}">
+                        <div class="fw-semibold text-dark">
+                            <i th:class="${rutaActiva['estado'] == 'EN_CURSO' ? 'fa-solid fa-truck-fast text-primary me-1' : (rutaActiva['estado'] == 'FINALIZADA' ? 'fa-solid fa-circle-check text-success me-1' : 'fa-regular fa-circle text-muted me-1')}" aria-hidden="true"></i>
+                            2. En traslado y entregas
+                        </div>
+                        <div class="text-muted mt-1" style="font-size: 0.78rem;">
+                            Notificá en puerta al llegar a cada comedor para que confirmen la recepción.
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="p-2 rounded-2 border h-100"
+                         th:classappend="${rutaActiva['estado'] == 'FINALIZADA' ? 'bg-light border-success-subtle' : ''}">
+                        <div class="fw-semibold text-dark">
+                            <i th:class="${rutaActiva['estado'] == 'FINALIZADA' ? 'fa-solid fa-circle-check text-success me-1' : 'fa-regular fa-circle text-muted me-1'}" aria-hidden="true"></i>
+                            3. Recorrido finalizado
+                        </div>
+                        <div class="text-muted mt-1" style="font-size: 0.78rem;">
+                            Todas las entregas y comprobantes quedan cerrados (incidencias vuelven a depósito).
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Manifiesto de carga en Depósito (visible antes de salir) -->
+        <div th:if="${rutaActiva['estado'] == 'PLANIFICADA' and !#lists.isEmpty(paradas)}" class="card mb-4 border-primary">
+            <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <h2 class="h6 fw-bold text-dark mb-0">
+                        <i class="fa-solid fa-boxes-stacked text-primary me-2" aria-hidden="true"></i>Manifiesto de carga a retirar en Depósito Central
+                    </h2>
+                    <small class="text-muted">Verificá que todos estos lotes estén cargados en tu unidad antes de iniciar el recorrido.</small>
+                </div>
+                <form th:action="@{'/chofer/rutas/' + ${rutaActiva['id']} + '/iniciar'}" method="post" class="d-inline">
+                    <button type="submit" class="btn btn-dt-primary btn-sm"
+                            onclick="return confirm('¿Confirma que cargó todos los lotes del depósito en el camión para iniciar el recorrido?');">
+                        <i class="fa-solid fa-play me-1" aria-hidden="true"></i>Confirmar carga e iniciar ruta
+                    </button>
+                </form>
+            </div>
+            <div class="card-body py-2">
+                <ul class="list-group list-group-flush">
+                    <li th:each="p, iter : ${paradas}" class="list-group-item px-0 py-2 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                        <div class="form-check mb-0">
+                            <input class="form-check-input" type="checkbox" th:id="'chkCarga-' + ${iter.count}">
+                            <label class="form-check-label small" th:for="'chkCarga-' + ${iter.count}">
+                                <strong class="font-monospace text-dark" th:text="'DON-' + ${p['idDonacion']}">DON-1</strong>
+                                <span class="text-dark ms-1" th:if="${p['detalleDonacion'] != null}" th:text="'— ' + ${p['detalleDonacion']}">— 20 kg de fideos</span>
+                                <span class="text-muted ms-1" th:text="'→ Destino: ' + (${p['nombreEntidad'] != null ? p['nombreEntidad'] : 'Entidad Comunitaria'})">→ Destino</span>
+                            </label>
+                        </div>
+                        <span class="badge bg-light text-secondary border" th:text="'Parada #' + ${p['orden']}">Parada #1</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
         <div class="row g-4 mb-4">
             <!-- Columna Izquierda: Unidad y Posición -->
             <div class="col-lg-5">
@@ -133,21 +208,23 @@
                     <div id="gpsLiveFeedback" class="alert alert-success py-2 px-3 small d-none mb-3"></div>
 
                     <form id="formTelemetriaChofer" action="/chofer/telemetria" method="post" class="row g-2">
-                        <input type="hidden" name="idCamion" id="inputIdCamion" th:value="${rutaActiva['idCamion'] != null ? rutaActiva['idCamion'] : 'CAM-01'}">
-                        <input type="hidden" name="patente" id="inputPatenteCamion" th:value="${rutaActiva['patenteCamion'] != null ? rutaActiva['patenteCamion'] : 'AE789XY'}">
+                        <input type="hidden" name="idCamion" id="inputIdCamion" th:value="${camionActivo != null and camionActivo['idCamion'] != null ? camionActivo['idCamion'] : (camionActivo != null and camionActivo['id'] != null ? camionActivo['id'] : (rutaActiva['idCamion'] != null ? rutaActiva['idCamion'] : 'CAM-01'))}">
+                        <input type="hidden" name="patente" id="inputPatenteCamion" th:value="${camionActivo != null and camionActivo['patente'] != null ? camionActivo['patente'] : (rutaActiva['patenteCamion'] != null ? rutaActiva['patenteCamion'] : 'AF123CD')}">
                         <input type="hidden" name="rutaId" th:value="${rutaActiva['id']}">
 
                         <div class="col-6">
                             <label class="form-label mb-1">Latitud</label>
-                            <input type="number" step="0.0001" name="latitud" id="inputLatitudGps" class="form-control form-control-sm" value="-34.6037" required>
+                            <input type="number" step="0.00001" name="latitud" id="inputLatitudGps" class="form-control form-control-sm"
+                                   th:value="${camionActivo != null and camionActivo['latitud'] != null and camionActivo['latitud'] != 0 ? camionActivo['latitud'] : -34.6037}" required>
                         </div>
                         <div class="col-6">
                             <label class="form-label mb-1">Longitud</label>
-                            <input type="number" step="0.0001" name="longitud" id="inputLongitudGps" class="form-control form-control-sm" value="-58.3816" required>
+                            <input type="number" step="0.00001" name="longitud" id="inputLongitudGps" class="form-control form-control-sm"
+                                   th:value="${camionActivo != null and camionActivo['longitud'] != null and camionActivo['longitud'] != 0 ? camionActivo['longitud'] : -58.3816}" required>
                         </div>
                         <div class="col-6">
                             <label class="form-label mb-1">Velocidad (km/h)</label>
-                            <input type="number" step="1" name="velocidad" id="inputVelocidadGps" class="form-control form-control-sm" value="42" required>
+                            <input type="number" step="1" name="velocidad" id="inputVelocidadGps" class="form-control form-control-sm" value="35" required>
                         </div>
                         <div class="col-6 d-flex align-items-end">
                             <button type="submit" class="btn btn-dt-primary btn-sm w-100">
@@ -162,8 +239,8 @@
             <div class="col-lg-7">
                 <div class="card overflow-hidden h-100">
                     <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                        <h2 class="h6 fw-semibold mb-0">Mapa del recorrido</h2>
-                        <span class="small text-muted">Haz clic en el mapa para actualizar la posición</span>
+                        <h2 class="h6 fw-semibold mb-0">Puntos de entrega</h2>
+                        <span class="small text-muted">Haz clic en el mapa para reportar tu posición</span>
                     </div>
                     <div class="card-body p-0">
                         <div id="mapaRutaChofer" class="map-container" style="height: 410px; border-radius: 0;"></div>
@@ -175,8 +252,12 @@
         <!-- Tabla de Paradas -->
         <div class="card overflow-hidden mb-4">
             <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <h2 class="h6 fw-semibold mb-0">Secuencia de paradas</h2>
-                <span class="small text-muted">Estado sincronizado con la entidad receptora</span>
+                <h2 class="h6 fw-semibold mb-0">Secuencia de paradas y entregas</h2>
+                <div class="d-flex flex-wrap gap-2 align-items-center small">
+                    <span class="badge bg-light text-dark border" th:text="${(conteoPendientes != null ? conteoPendientes : 0) + ' a bordo / pendientes'}">0 pendientes</span>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle" th:text="${(conteoEntregadas != null ? conteoEntregadas : 0) + ' entregadas'}">0 entregadas</span>
+                    <span th:if="${conteoIncidencias != null and conteoIncidencias > 0}" class="badge bg-danger-subtle text-danger border border-danger-subtle" th:text="${conteoIncidencias + ' incidencias'}">0 incidencias</span>
+                </div>
             </div>
 
             <div class="table-responsive">
@@ -231,7 +312,10 @@
                                 <div th:if="${p['motivoFalla'] != null}" class="small text-danger mt-1" th:text="${p['motivoFalla']}"></div>
                             </td>
                             <td class="text-end">
-                                <div th:if="${p['completada'] != true and p['estadoParada'] != 'ENTREGADA' and p['estadoParada'] != 'FALLIDA'}" class="d-inline-flex gap-1 flex-wrap justify-content-end align-items-center">
+                                <div th:if="${rutaActiva['estado'] == 'PLANIFICADA'}" class="small text-muted">
+                                    Iniciá la ruta tras retirar en depósito
+                                </div>
+                                <div th:if="${rutaActiva['estado'] != 'PLANIFICADA' and p['completada'] != true and p['estadoParada'] != 'ENTREGADA' and p['estadoParada'] != 'FALLIDA'}" class="d-inline-flex gap-1 flex-wrap justify-content-end align-items-center">
                                     <form th:if="${p['estadoParada'] != 'EN_PUERTA_SEDE'}"
                                           th:action="@{'/chofer/entregas/' + ${p['idDonacion']} + '/arribo'}" method="post" class="d-inline">
                                         <input type="hidden" name="rutaId" th:value="${rutaActiva['id']}">
@@ -365,47 +449,68 @@
 
         <script th:inline="javascript">
             const paradasRuta = /*[[${paradas}]]*/ [];
-            const idCamionActivo = /*[[${rutaActiva['idCamion'] != null ? rutaActiva['idCamion'] : 'CAM-01'}]]*/ 'CAM-01';
-            const patenteActiva = /*[[${rutaActiva['patenteCamion'] != null ? rutaActiva['patenteCamion'] : 'AE789XY'}]]*/ 'AE789XY';
+            const camionActivoData = /*[[${camionActivo}]]*/ null;
+            const idCamionActivo = (camionActivoData && (camionActivoData.idCamion || camionActivoData.id))
+                || /*[[${rutaActiva['idCamion'] != null ? rutaActiva['idCamion'] : 'CAM-01'}]]*/ 'CAM-01';
+            const patenteActiva = (camionActivoData && camionActivoData.patente)
+                || /*[[${rutaActiva['patenteCamion'] != null ? rutaActiva['patenteCamion'] : 'AF123CD'}]]*/ 'AF123CD';
 
             let mapaChofer = null;
             let markerCamion = null;
             let autoGpsInterval = null;
 
+            function crearIconoVehiculoChofer() {
+                return L.divIcon({
+                    className: 'custom-div-icon',
+                    html: "<div style='background-color:#0f766e;color:#ffffff;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;border:2px solid #ffffff;box-shadow:0 2px 8px rgba(0,0,0,0.35);'><i class='fa-solid fa-truck'></i></div>",
+                    iconSize: [32, 32],
+                    iconAnchor: [16, 16]
+                });
+            }
+
+            function ubicarVehiculoEnMapa(lat, lng, vel, abrirPopup) {
+                if (!mapaChofer || isNaN(lat) || isNaN(lng) || (lat === 0 && lng === 0)) return;
+                const textoVel = (vel !== undefined && vel !== null) ? (Math.round(vel) + ' km/h') : 'En servicio';
+                const popupHtml = '<strong>Unidad ' + patenteActiva + '</strong><br>Velocidad: ' + textoVel + '<br><span class="small text-muted">' + lat + ', ' + lng + '</span>';
+                if (!markerCamion) {
+                    markerCamion = L.marker([lat, lng], {
+                        icon: crearIconoVehiculoChofer(),
+                        title: 'Unidad ' + patenteActiva,
+                        zIndexOffset: 500
+                    }).addTo(mapaChofer)
+                      .bindTooltip('🚚 ' + patenteActiva, { direction: 'top', offset: [0, -14] })
+                      .bindPopup(popupHtml);
+                } else {
+                    markerCamion.setLatLng([lat, lng]);
+                    markerCamion.setPopupContent(popupHtml);
+                }
+                if (abrirPopup) {
+                    markerCamion.openPopup();
+                }
+            }
+
             document.addEventListener('DOMContentLoaded', function () {
                 const mapEl = document.getElementById('mapaRutaChofer');
                 if (!mapEl || typeof L === 'undefined') return;
 
-                const depositoLat = -34.6037;
-                const depositoLng = -58.3816;
-
-                mapaChofer = L.map('mapaRutaChofer').setView([depositoLat, depositoLng], 12);
+                mapaChofer = L.map('mapaRutaChofer').setView([-34.6037, -58.3816], 12);
                 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                     attribution: '&copy; OpenStreetMap contributors'
                 }).addTo(mapaChofer);
 
-                L.marker([depositoLat, depositoLng])
-                    .addTo(mapaChofer)
-                    .bindPopup('<strong>Depósito Central DonaTrack</strong><br>Punto de partida y carga');
-
-                markerCamion = L.marker([depositoLat, depositoLng], {
-                    title: 'Unidad ' + patenteActiva
-                }).addTo(mapaChofer)
-                  .bindPopup('<strong>Unidad ' + patenteActiva + '</strong><br>Posición actual');
-
-                const puntosRuta = [ [depositoLat, depositoLng] ];
+                const puntosMapa = [];
                 if (Array.isArray(paradasRuta)) {
                     paradasRuta.forEach(function (p) {
                         const lat = parseFloat(p.latitud);
                         const lng = parseFloat(p.longitud);
                         if (!isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0) {
-                            puntosRuta.push([lat, lng]);
+                            puntosMapa.push([lat, lng]);
                             const estado = p.estadoParada || (p.completada ? 'ENTREGADA' : 'PENDIENTE');
                             L.circleMarker([lat, lng], {
                                 radius: 8,
                                 color: estado === 'ENTREGADA' ? '#15803d' : (estado === 'FALLIDA' ? '#b91c1c' : '#0f766e'),
                                 fillColor: estado === 'ENTREGADA' ? '#22c55e' : (estado === 'FALLIDA' ? '#ef4444' : '#14b8a6'),
-                                fillOpacity: 0.85
+                                fillOpacity: 0.9
                             }).addTo(mapaChofer)
                               .bindPopup(
                                   '<strong>Parada #' + p.orden + ': ' + (p.nombreEntidad || 'Entidad') + '</strong><br>' +
@@ -416,9 +521,25 @@
                     });
                 }
 
-                if (puntosRuta.length > 1) {
-                    const polyline = L.polyline(puntosRuta, { color: '#0f766e', weight: 3, dashArray: '6, 8' }).addTo(mapaChofer);
-                    mapaChofer.fitBounds(polyline.getBounds(), { padding: [30, 30] });
+                // Mostrar la unidad del chofer si ya tiene posición GPS reportada
+                const latInit = camionActivoData && camionActivoData.latitud != null
+                    ? parseFloat(camionActivoData.latitud)
+                    : (camionActivoData && camionActivoData.ubicacionActual && camionActivoData.ubicacionActual.latitud != null ? parseFloat(camionActivoData.ubicacionActual.latitud) : null);
+                const lngInit = camionActivoData && camionActivoData.longitud != null
+                    ? parseFloat(camionActivoData.longitud)
+                    : (camionActivoData && camionActivoData.ubicacionActual && camionActivoData.ubicacionActual.longitud != null ? parseFloat(camionActivoData.ubicacionActual.longitud) : null);
+                const velInit = camionActivoData && (camionActivoData.velocidadKmH != null || camionActivoData.velocidadKmh != null)
+                    ? (camionActivoData.velocidadKmH != null ? camionActivoData.velocidadKmH : camionActivoData.velocidadKmh)
+                    : 0;
+                if (latInit != null && lngInit != null && !isNaN(latInit) && !isNaN(lngInit) && (latInit !== 0 || lngInit !== 0)) {
+                    ubicarVehiculoEnMapa(latInit, lngInit, velInit, false);
+                    puntosMapa.push([latInit, lngInit]);
+                }
+
+                if (puntosMapa.length === 1) {
+                    mapaChofer.setView(puntosMapa[0], 14);
+                } else if (puntosMapa.length > 1) {
+                    mapaChofer.fitBounds(L.latLngBounds(puntosMapa), { padding: [36, 36], maxZoom: 15 });
                 }
 
                 mapaChofer.on('click', function (e) {
@@ -436,11 +557,7 @@
                 if (inLat) inLat.value = lat;
                 if (inLng) inLng.value = lng;
                 if (inVel && vel !== undefined) inVel.value = vel;
-
-                if (markerCamion && mapaChofer) {
-                    markerCamion.setLatLng([lat, lng]);
-                    markerCamion.bindPopup('<strong>Unidad ' + patenteActiva + '</strong><br>Lat: ' + lat + ', Lng: ' + lng).openPopup();
-                }
+                ubicarVehiculoEnMapa(lat, lng, vel, true);
             }
 
             function simularMovimientoAParada(lat, lng) {

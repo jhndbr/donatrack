@@ -39,17 +39,27 @@ public class RateLimitingFilter implements GlobalFilter, Ordered {
     @Value("${donatrack.gateway.rate-limit.capacity:120}")
     private int capacity = 120;
 
+    @Value("${donatrack.gateway.rate-limit.trust-forwarded-for:false}")
+    private boolean trustForwardedFor = false;
+
     public RateLimitingFilter() {
     }
 
     public RateLimitingFilter(boolean enabled, int capacity) {
         this.enabled = enabled;
         this.capacity = capacity;
+        this.trustForwardedFor = true;
+    }
+
+    public RateLimitingFilter(boolean enabled, int capacity, boolean trustForwardedFor) {
+        this.enabled = enabled;
+        this.capacity = capacity;
+        this.trustForwardedFor = trustForwardedFor;
     }
 
     @Override
     public int getOrder() {
-        return Ordered.HIGHEST_PRECEDENCE;
+        return Ordered.HIGHEST_PRECEDENCE + 5;
     }
 
     @Override
@@ -87,10 +97,12 @@ public class RateLimitingFilter implements GlobalFilter, Ordered {
     }
 
     private String resolveClientIp(ServerHttpRequest request) {
-        String forwardedFor = request.getHeaders().getFirst("X-Forwarded-For");
-        if (forwardedFor != null && !forwardedFor.isBlank()) {
-            int commaIdx = forwardedFor.indexOf(',');
-            return (commaIdx > 0 ? forwardedFor.substring(0, commaIdx) : forwardedFor).trim();
+        if (trustForwardedFor) {
+            String forwardedFor = request.getHeaders().getFirst("X-Forwarded-For");
+            if (forwardedFor != null && !forwardedFor.isBlank()) {
+                int commaIdx = forwardedFor.indexOf(',');
+                return (commaIdx > 0 ? forwardedFor.substring(0, commaIdx) : forwardedFor).trim();
+            }
         }
         InetSocketAddress remoteAddress = request.getRemoteAddress();
         if (remoteAddress != null && remoteAddress.getAddress() != null) {

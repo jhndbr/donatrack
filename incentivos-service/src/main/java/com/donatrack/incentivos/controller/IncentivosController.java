@@ -105,9 +105,18 @@ public class IncentivosController {
     @PostMapping("/donantes/{idDonante}/actividad")
     public ResponseEntity<Void> registrarActividad(@PathVariable("idDonante") Long idDonante,
                                                    @RequestBody Map<String, Object> body) {
-        String nombre = (String) body.get("nombre");
-        String email = (String) body.get("email");
-        double cantidadBienes = ((Number) body.get("cantidadBienes")).doubleValue();
+        String nombre = body.get("nombre") != null ? String.valueOf(body.get("nombre")) : "Donante";
+        String email = body.get("email") != null ? String.valueOf(body.get("email")) : null;
+        Object cantObj = body.get("cantidadBienes");
+        if (cantObj == null) {
+            throw new IllegalArgumentException("El campo cantidadBienes es obligatorio");
+        }
+        double cantidadBienes = cantObj instanceof Number num
+                ? num.doubleValue()
+                : Double.parseDouble(String.valueOf(cantObj));
+        if (cantidadBienes <= 0) {
+            throw new IllegalArgumentException("cantidadBienes debe ser mayor a cero");
+        }
 
         incentivosService.registrarImpactoDonacion(idDonante, nombre, email, cantidadBienes);
         return ResponseEntity.ok().build();
@@ -137,16 +146,21 @@ public class IncentivosController {
     }
 
     /**
-     * CU-55: Publicar insignia en red social
+     * CU-55: Publicar insignia en red social disparando el webhook de difusión n8n.
      */
     @PostMapping("/insignias/{id}/publicar-red-social")
     public ResponseEntity<Map<String, Object>> publicarEnRedSocial(@PathVariable("id") Long id,
                                                                    @RequestParam(value = "redSocial", defaultValue = "TWITTER") String redSocial) {
         return insigniaRepository.findById(id).map(insignia -> {
+            String nombreDonante = insignia.getPerfilDonante() != null ? insignia.getPerfilDonante().getNombre() : "Donante DonaTrack";
+            boolean webhookEnviado = incentivosService.dispararDifusionSocialN8n(
+                    nombreDonante, insignia.getNombre(), insignia.getImagenUrl()
+            );
             String mensaje = "¡He desbloqueado la insignia '" + insignia.getNombre() + "' colaborando con UTN Solidaria en DonaTrack!";
             String shareUrl = "https://donatrack.org/insignias/" + insignia.getId();
             Map<String, Object> resp = new java.util.HashMap<>();
             resp.put("status", "PUBLICADA");
+            resp.put("webhookN8nEnviado", webhookEnviado);
             resp.put("insigniaId", insignia.getId());
             resp.put("insigniaNombre", insignia.getNombre());
             resp.put("redSocial", redSocial);

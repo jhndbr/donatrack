@@ -33,9 +33,9 @@
                     <span class="small text-muted">
                         <strong class="text-dark" th:text="${ent.donacionesRecibidasTrimestre != null ? ent.donacionesRecibidasTrimestre : 0}">0</strong> entregas este trimestre
                     </span>
-                    <a th:href="@{/donante/nueva-donacion(entidadId=${ent.id})}" class="btn btn-sm btn-dt-primary">
-                        Donar a esta entidad
-                    </a>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">
+                        Entidad activa
+                    </span>
                 </div>
             </div>
         </div>

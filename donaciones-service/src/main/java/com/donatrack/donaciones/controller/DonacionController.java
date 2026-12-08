@@ -92,7 +92,7 @@ public class DonacionController {
             @RequestParam(value = "donanteId", required = false) Long donanteId,
             @RequestParam(value = "subcategoria", required = false) String subcategoria) {
         org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(
-                Math.max(page, 0), Math.max(size, 1),
+                Math.max(page, 0), Math.min(Math.max(size, 1), 100),
                 org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "id"));
 
         List<EstadoDonacion> estados = estado != null ? List.of(estado) : null;
@@ -159,7 +159,7 @@ public class DonacionController {
         double a2 = semanticaStrategy != null ? semanticaStrategy.getA2() : 0.4;
         double a3 = semanticaStrategy != null ? semanticaStrategy.getA3() : 0.2;
         double alpha = subatendidosStrategy != null ? subatendidosStrategy.getAlpha() : 0.1;
-        return ResponseEntity.ok(Map.of("a1", a1, "a2", a3 == 0 ? 0.4 : a2, "a3", a3, "alpha", alpha));
+        return ResponseEntity.ok(Map.of("a1", a1, "a2", a2, "a3", a3, "alpha", alpha));
     }
 
     /**
@@ -172,10 +172,17 @@ public class DonacionController {
         double a3 = config.getOrDefault("a3", semanticaStrategy != null ? semanticaStrategy.getA3() : 0.2);
         double alpha = config.getOrDefault("alpha", subatendidosStrategy != null ? subatendidosStrategy.getAlpha() : 0.1);
 
-        if (config.containsKey("a1") && config.containsKey("a2") && config.containsKey("a3") && semanticaStrategy != null) {
+        if (a1 < 0 || a2 < 0 || a3 < 0 || Math.abs((a1 + a2 + a3) - 1.0) > 0.001) {
+            throw new IllegalArgumentException("Los pesos a1, a2 y a3 deben ser no negativos y sumar exactamente 1.0");
+        }
+        if (alpha < 0) {
+            throw new IllegalArgumentException("El factor alpha debe ser mayor o igual a 0");
+        }
+
+        if (semanticaStrategy != null) {
             semanticaStrategy.configurarPesos(a1, a2, a3);
         }
-        if (config.containsKey("alpha") && subatendidosStrategy != null) {
+        if (subatendidosStrategy != null) {
             subatendidosStrategy.setAlpha(alpha);
         }
         if (configuracionMatchmakingRepository != null) {

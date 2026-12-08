@@ -19,6 +19,9 @@ public class OutboxEvent {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Version
+    private Long version;
+
     @Column(name = "aggregate_type", nullable = false)
     private String aggregateType;
 

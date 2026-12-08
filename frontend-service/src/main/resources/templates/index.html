@@ -18,9 +18,10 @@
                     Cada envío se registra desde su ingreso a depósito hasta la confirmación fotográfica en destino.
                 </p>
                 <div class="d-flex flex-wrap gap-2">
-                    <a th:href="${session.userSession != null ? (session.userSession.isAdmin() ? '/admin/donaciones/nueva' : (session.userSession.isBeneficiaria() ? '/beneficiaria/necesidades' : '/donante/nueva-donacion')) : '/registro'}"
-                       class="btn btn-dt-primary btn-lg">
-                        Registrar donación
+                    <a th:href="${session.userSession != null ? (session.userSession.isAdmin() ? '/admin/donaciones/nueva' : (session.userSession.isBeneficiaria() ? '/beneficiaria/necesidades' : (session.userSession.isChofer() ? '/chofer' : '/donante'))) : '/registro'}"
+                       class="btn btn-dt-primary btn-lg"
+                       th:text="${session.userSession != null ? (session.userSession.isAdmin() ? 'Registrar donación en depósito' : (session.userSession.isBeneficiaria() ? 'Gestionar necesidades' : (session.userSession.isChofer() ? 'Ver hoja de ruta' : 'Ir a mi portal'))) : 'Crear cuenta'}">
+                        Crear cuenta
                     </a>
                     <a href="/comprobantes" class="btn btn-outline-secondary btn-lg">
                         Ver entregas verificadas

@@ -172,6 +172,40 @@ public class DonacionesScheduler {
     }
 
     /**
+     * Cronjob diario que cubre todas las periodicidades restantes de PeriodoNecesidad
+     * (DIARIA, QUINCENAL, BIMESTRAL, TRIMESTRAL, SEMESTRAL, ANUAL).
+     */
+    @Scheduled(cron = "${donatrack.cron.recurrentes-diario:0 5 0 * * ?}")
+    @Transactional
+    public void reiniciarNecesidadesRecurrentesOtrasPeriodicidades() {
+        if (necesidadRepository == null) return;
+        LocalDate hoy = LocalDate.now();
+        reiniciarPorPeriodo("DIARIA");
+        if (hoy.getDayOfMonth() == 1 || hoy.getDayOfMonth() == 15) {
+            reiniciarPorPeriodo("QUINCENAL");
+        }
+        if (hoy.getDayOfMonth() == 1) {
+            int mes = hoy.getMonthValue();
+            if (mes % 2 == 1) reiniciarPorPeriodo("BIMESTRAL");
+            if (mes == 1 || mes == 4 || mes == 7 || mes == 10) reiniciarPorPeriodo("TRIMESTRAL");
+            if (mes == 1 || mes == 7) reiniciarPorPeriodo("SEMESTRAL");
+            if (mes == 1) reiniciarPorPeriodo("ANUAL");
+        }
+    }
+
+    private void reiniciarPorPeriodo(String periodo) {
+        List<com.donatrack.donaciones.domain.NecesidadMaterial> recurrentes =
+                necesidadRepository.findByTipoAndPeriodoIgnoreCase(com.donatrack.common.enums.TipoNecesidad.RECURRENTE, periodo);
+        for (com.donatrack.donaciones.domain.NecesidadMaterial n : recurrentes) {
+            n.reiniciarPeriodoRecurrente();
+            necesidadRepository.save(n);
+        }
+        if (!recurrentes.isEmpty()) {
+            log.info("Reiniciadas {} necesidades recurrentes con periodicidad {}.", recurrentes.size(), periodo);
+        }
+    }
+
+    /**
      * Cronjob: Deteccion de donantes inactivos por mas de 20 dias para incentivar nueva donacion.
      */
     @Scheduled(cron = "${donatrack.cron.inactividad:0 0 4 * * ?}")

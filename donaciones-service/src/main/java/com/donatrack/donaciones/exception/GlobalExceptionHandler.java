@@ -2,13 +2,18 @@ package com.donatrack.donaciones.exception;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 
 @RestControllerAdvice
@@ -16,103 +21,93 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    private ProblemDetail buildProblem(HttpStatus status, String title, String detail) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+        problem.setTitle(title);
+        problem.setProperty("timestamp", Instant.now().toString());
+        problem.setProperty("error", title);
+        problem.setProperty("message", detail);
+        return problem;
+    }
+
     @ExceptionHandler(DireccionInvalidaException.class)
-    public ResponseEntity<Map<String, Object>> handleDireccionInvalida(DireccionInvalidaException ex) {
+    public ProblemDetail handleDireccionInvalida(DireccionInvalidaException ex) {
         log.warn("Dirección geográfica rechazada: {}", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
-                "timestamp", LocalDateTime.now().toString(),
-                "status", HttpStatus.BAD_REQUEST.value(),
-                "error", "Dirección Inválida o Inexistente",
-                "message", ex.getMessage(),
-                "direccionRechazada", ex.getDireccionRechazada() != null ? ex.getDireccionRechazada() : ""
-        ));
+        ProblemDetail problem = buildProblem(HttpStatus.BAD_REQUEST, "Dirección Inválida o Inexistente", ex.getMessage());
+        problem.setProperty("direccionRechazada", ex.getDireccionRechazada() != null ? ex.getDireccionRechazada() : "");
+        return problem;
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<Map<String, Object>> handleIllegalArgument(IllegalArgumentException ex) {
+    public ProblemDetail handleIllegalArgument(IllegalArgumentException ex) {
         log.warn("Solicitud inválida: {}", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
-                "timestamp", LocalDateTime.now().toString(),
-                "status", HttpStatus.BAD_REQUEST.value(),
-                "error", "Solicitud Inválida",
-                "message", ex.getMessage() != null ? ex.getMessage() : "Argumento inválido"
-        ));
+        return buildProblem(HttpStatus.BAD_REQUEST, "Solicitud Inválida",
+                ex.getMessage() != null ? ex.getMessage() : "Argumento inválido");
     }
 
-    @ExceptionHandler(org.springframework.web.bind.MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, Object>> handleValidationException(org.springframework.web.bind.MethodArgumentNotValidException ex) {
-        log.warn("Error de validación de argumentos: {}", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
-                "timestamp", LocalDateTime.now().toString(),
-                "status", HttpStatus.BAD_REQUEST.value(),
-                "error", "Datos de Entrada Inválidos",
-                "message", ex.getMessage() != null ? ex.getMessage() : "Error de validación"
-        ));
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ProblemDetail handleUnreadableMessage(HttpMessageNotReadableException ex) {
+        log.warn("Payload JSON malformado: {}", ex.getMessage());
+        return buildProblem(HttpStatus.BAD_REQUEST, "Payload Inválido", "El cuerpo de la solicitud JSON no pudo ser interpretado.");
     }
 
-    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
-    public ResponseEntity<Map<String, Object>> handleDataIntegrityViolation(org.springframework.dao.DataIntegrityViolationException ex) {
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ProblemDetail handleValidationException(MethodArgumentNotValidException ex) {
+        List<Map<String, String>> fieldErrors = ex.getBindingResult().getFieldErrors().stream()
+                .map(err -> Map.of(
+                        "field", err.getField(),
+                        "message", err.getDefaultMessage() != null ? err.getDefaultMessage() : "Valor inválido"
+                ))
+                .toList();
+        log.warn("Error de validación de argumentos: {} campos inválidos", fieldErrors.size());
+        ProblemDetail problem = buildProblem(HttpStatus.BAD_REQUEST, "Datos de Entrada Inválidos",
+                "Existen errores de validación en los campos enviados.");
+        problem.setProperty("errors", fieldErrors);
+        return problem;
+    }
+
+    @ExceptionHandler(SecurityException.class)
+    public ProblemDetail handleSecurityException(SecurityException ex) {
+        log.warn("Acceso de seguridad bloqueado: {}", ex.getMessage());
+        return buildProblem(HttpStatus.FORBIDDEN, "Acceso Denegado", "Operación no permitida.");
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ProblemDetail handleDataIntegrityViolation(DataIntegrityViolationException ex) {
         log.warn("Conflicto de integridad de datos en base relacional: {}", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
-                "timestamp", LocalDateTime.now().toString(),
-                "status", HttpStatus.CONFLICT.value(),
-                "error", "Conflicto de Integridad de Datos",
-                "message", "El registro viola una restricción de unicidad o integridad (ej. DNI o CUIT duplicado)."
-        ));
+        return buildProblem(HttpStatus.CONFLICT, "Conflicto de Integridad de Datos",
+                "El registro viola una restricción de unicidad o integridad (ej. DNI o CUIT duplicado).");
     }
 
     @ExceptionHandler(DonacionYaAsignadaException.class)
-    public ResponseEntity<Map<String, Object>> handleDonacionYaAsignada(DonacionYaAsignadaException ex) {
+    public ProblemDetail handleDonacionYaAsignada(DonacionYaAsignadaException ex) {
         log.warn("Conflicto de asignación concurrida: {}", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
-                "timestamp", LocalDateTime.now().toString(),
-                "status", HttpStatus.CONFLICT.value(),
-                "error", "Donación Ya Asignada",
-                "message", ex.getMessage()
-        ));
+        return buildProblem(HttpStatus.CONFLICT, "Donación Ya Asignada", ex.getMessage());
     }
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
-    public ResponseEntity<Map<String, Object>> handleOptimisticLocking(ObjectOptimisticLockingFailureException ex) {
+    public ProblemDetail handleOptimisticLocking(ObjectOptimisticLockingFailureException ex) {
         log.warn("Conflicto de concurrencia optimista detectado: {}", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
-                "timestamp", LocalDateTime.now().toString(),
-                "status", HttpStatus.CONFLICT.value(),
-                "error", "Conflicto de Concurrencia",
-                "message", "El recurso fue modificado concurrentemente por otro operador. Por favor, reintente la operación."
-        ));
+        return buildProblem(HttpStatus.CONFLICT, "Conflicto de Concurrencia",
+                "El recurso fue modificado concurrentemente por otro operador. Por favor, reintente la operación.");
     }
 
     @ExceptionHandler(IllegalStateException.class)
-    public ResponseEntity<Map<String, Object>> handleIllegalState(IllegalStateException ex) {
+    public ProblemDetail handleIllegalState(IllegalStateException ex) {
         log.warn("Conflicto de estado de negocio: {}", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
-                "timestamp", LocalDateTime.now().toString(),
-                "status", HttpStatus.CONFLICT.value(),
-                "error", "Conflicto de Estado de Dominio",
-                "message", ex.getMessage()
-        ));
+        return buildProblem(HttpStatus.CONFLICT, "Conflicto de Estado de Dominio", ex.getMessage());
     }
 
-    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
-    public ResponseEntity<Map<String, Object>> handleNoResourceFound(org.springframework.web.servlet.resource.NoResourceFoundException ex) {
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ProblemDetail handleNoResourceFound(NoResourceFoundException ex) {
         log.debug("Recurso estático no encontrado: {}", ex.getResourcePath());
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
-                "timestamp", LocalDateTime.now().toString(),
-                "status", HttpStatus.NOT_FOUND.value(),
-                "error", "Recurso No Encontrado",
-                "message", ex.getMessage() != null ? ex.getMessage() : "Recurso no encontrado"
-        ));
+        return buildProblem(HttpStatus.NOT_FOUND, "Recurso No Encontrado", "El recurso solicitado no existe.");
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<Map<String, Object>> handleGenericException(Exception ex) {
+    public ProblemDetail handleGenericException(Exception ex) {
         log.error("Error interno no controlado: {}", ex.getMessage(), ex);
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of(
-                "timestamp", LocalDateTime.now().toString(),
-                "status", HttpStatus.INTERNAL_SERVER_ERROR.value(),
-                "error", "Error Interno del Servidor",
-                "message", ex.getMessage() != null ? ex.getMessage() : "Error inesperado"
-        ));
+        return buildProblem(HttpStatus.INTERNAL_SERVER_ERROR, "Error Interno del Servidor",
+                "Ocurrió un error interno inesperado. Consulte al administrador con el Correlation-Id.");
     }
 }

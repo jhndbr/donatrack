@@ -5,20 +5,27 @@
 </head>
 <body>
 <div th:fragment="content">
+    <nav class="breadcrumb-nav" aria-label="Ruta de navegación">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="/admin">Administración</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Importar CSV</li>
+        </ol>
+    </nav>
+
     <div class="page-header">
         <div>
             <h1>Importación de Donantes vía CSV</h1>
             <p class="page-subtitle">Carga y actualización masiva del padrón de donantes a partir de archivos tabulados.</p>
         </div>
         <a href="/admin" class="btn btn-outline-secondary btn-sm">
-            <i class="fa-solid fa-arrow-left me-1"></i>Volver al panel
+            <i class="fa-solid fa-arrow-left me-1" aria-hidden="true"></i>Volver al panel
         </a>
     </div>
 
     <!-- Resultados si hubo importación -->
-    <div th:if="${exito}" class="card p-4 mb-4 border-success">
+    <div th:if="${exito}" class="card p-4 mb-4 border-success" role="status">
         <div class="d-flex align-items-center gap-2 text-success fw-bold mb-3">
-            <i class="fa-solid fa-circle-check"></i>
+            <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
             <span>Importación de archivo completada</span>
         </div>
         <div class="row g-3" th:if="${resumen != null}">
@@ -49,18 +56,19 @@
         </div>
     </div>
 
-    <div th:if="${error}" class="alert alert-danger mb-4">
-        <i class="fa-solid fa-triangle-exclamation me-2"></i><span th:text="${error}">Error</span>
+    <div th:if="${error}" class="alert alert-danger mb-4" role="alert">
+        <i class="fa-solid fa-triangle-exclamation me-2" aria-hidden="true"></i><span th:text="${error}">Error</span>
     </div>
 
     <!-- Formulario de Subida -->
     <div class="card p-4">
         <form action="/admin/importar-csv" method="post" enctype="multipart/form-data">
             <div class="mb-4 text-center p-4 border rounded-3 bg-light">
-                <i class="fa-solid fa-file-arrow-up text-secondary fs-3 mb-2"></i>
-                <h6 class="fw-bold text-dark mb-1">Selecciona un archivo .CSV</h6>
-                <p class="text-muted small mb-3">Columnas requeridas: <code>TipoPersona, TipoDoc, Documento, Nombre/Razon Social, Email, Telefono</code></p>
-                <input type="file" name="file" class="form-control mx-auto" style="max-width: 420px;" accept=".csv" required>
+                <i class="fa-solid fa-file-arrow-up text-secondary fs-3 mb-2" aria-hidden="true"></i>
+                <h2 class="h6 fw-bold text-dark mb-1">Selecciona un archivo .CSV</h2>
+                <p id="csvHelp" class="text-muted small mb-3 mx-auto">Columnas requeridas: <code>TipoPersona, TipoDoc, Documento, Nombre/Razon Social, Email, Telefono</code></p>
+                <label for="csvFileInput" class="visually-hidden">Archivo CSV de donantes</label>
+                <input type="file" id="csvFileInput" name="file" class="form-control mx-auto" style="max-width: 420px;" accept=".csv" aria-describedby="csvHelp" required>
             </div>
             <div class="d-flex justify-content-end gap-2">
                 <a href="/admin" class="btn btn-outline-secondary">Cancelar</a>

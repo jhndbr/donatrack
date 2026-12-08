@@ -39,6 +39,9 @@ public class DonacionService {
     @Value("${donatrack.rabbitmq.routing-key.donacion-registrada:donacion.registrada}")
     private String routingKeyDonacionRegistrada;
 
+    @Value("${donatrack.frontend.base-url:http://localhost:8086}")
+    private String frontendBaseUrl = "http://localhost:8086";
+
     public DonacionService(DonacionRepository donacionRepository,
                            PersonaDonanteRepository donanteRepository,
                            EntidadBeneficiariaRepository entidadRepository,
@@ -388,13 +391,14 @@ public class DonacionService {
             String eventType = null;
             String routingKey = null;
 
+            String baseUrl = (frontendBaseUrl != null && !frontendBaseUrl.isBlank()) ? frontendBaseUrl : "http://localhost:8086";
             if (nuevoEstado == EstadoDonacion.ENTREGADA) {
                 evento = new com.donatrack.common.events.EntregaConfirmadaEvent(
                         "ENT-DON-" + idDonacion,
                         idDonacion,
                         idEntidad,
                         "DIRECTO",
-                        "http://localhost:8086/beneficiaria/notificaciones",
+                        baseUrl + "/beneficiaria/notificaciones",
                         emailDonante,
                         emailEntidad
                 );
@@ -418,10 +422,10 @@ public class DonacionService {
                 if (emailEntidad != null && !emailEntidad.isBlank()) emails.add(emailEntidad);
                 evento = new com.donatrack.common.events.RutaIniciadaEvent(
                         "RUTA-DON-" + idDonacion,
-                        "AE789XY",
+                        "SIN-ASIGNAR",
                         idDonacion != null ? List.of(idDonacion) : List.of(),
                         emails,
-                        "http://localhost:8086/donante/tracking"
+                        baseUrl + "/donante/tracking"
                 );
                 eventType = "RutaIniciadaEvent";
                 routingKey = "ruta.iniciada";

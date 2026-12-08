@@ -13,6 +13,17 @@
         <a href="/donante" class="btn btn-outline-secondary btn-sm">Volver</a>
     </div>
 
+    <div th:if="${mensajeExito}" class="alert alert-success alert-dismissible fade show py-2 small mb-4" role="status">
+        <i class="fa-solid fa-circle-check me-2" aria-hidden="true"></i>
+        <span th:text="${mensajeExito}">Éxito</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
+    <div th:if="${mensajeError}" class="alert alert-danger alert-dismissible fade show py-2 small mb-4" role="alert">
+        <i class="fa-solid fa-circle-exclamation me-2" aria-hidden="true"></i>
+        <span th:text="${mensajeError}">Error</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
+
     <!-- Nivel Actual -->
     <div class="card p-4 mb-4">
         <div class="row align-items-center gy-3">
@@ -109,19 +120,33 @@
             <div class="card p-4 h-100">
                 <h2 class="h6 fw-semibold mb-3">Insignias obtenidas</h2>
                 <div class="d-flex flex-column gap-2" th:if="${!#lists.isEmpty(insignias)}">
-                    <div th:each="ins : ${insignias}" class="p-3 rounded-2 border bg-light d-flex justify-content-between align-items-center gap-2">
-                        <div>
+                    <div th:each="ins : ${insignias}" class="p-3 rounded-2 border bg-light d-flex justify-content-between align-items-center gap-2 flex-wrap">
+                        <div class="min-w-0">
                             <div class="fw-semibold small text-dark" th:text="${ins.nombre}">Insignia</div>
                             <small class="text-muted d-block" th:text="${ins.descripcion}">Descripción</small>
                         </div>
-                        <form th:action="@{'/donante/insignias/' + ${ins.id} + '/visibilidad'}" method="post" class="d-flex align-items-center gap-2 flex-shrink-0">
-                            <input type="hidden" name="visible" th:value="${ins.esPublica == null || !ins.esPublica ? 'true' : 'false'}">
-                            <span class="badge bg-white text-secondary border"
-                                  th:text="${ins.esPublica != null && ins.esPublica ? 'Pública' : 'Privada'}">Pública</span>
-                            <button type="submit" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.75rem;">
-                                Cambiar
+                        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                            <button type="button"
+                                    class="btn btn-sm btn-dt-primary py-0 px-2"
+                                    style="font-size: 0.75rem;"
+                                    th:if="${ins.esPublica == null || ins.esPublica}"
+                                    th:attr="data-id=${ins.id},
+                                             data-nombre=${ins.nombre},
+                                             data-desc=${ins.descripcion},
+                                             data-categoria=${metricas['categoria'] != null ? metricas['categoria'] : 'COLABORADOR'},
+                                             data-donante=${session.userSession != null ? session.userSession.nombreCompleto : 'Donante DonaTrack'}"
+                                    onclick="abrirModalCompartirInsignia(this)">
+                                <i class="fa-solid fa-share-nodes me-1" aria-hidden="true"></i>Compartir
                             </button>
-                        </form>
+                            <form th:action="@{'/donante/insignias/' + ${ins.id} + '/visibilidad'}" method="post" class="d-flex align-items-center gap-2">
+                                <input type="hidden" name="visible" th:value="${ins.esPublica == null || !ins.esPublica ? 'true' : 'false'}">
+                                <span class="badge bg-white text-secondary border"
+                                      th:text="${ins.esPublica != null && ins.esPublica ? 'Pública' : 'Privada'}">Pública</span>
+                                <button type="submit" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.75rem;">
+                                    Cambiar
+                                </button>
+                            </form>
+                        </div>
                     </div>
                 </div>
                 <div th:if="${#lists.isEmpty(insignias)}" class="text-muted small">
@@ -138,8 +163,195 @@
         </div>
     </div>
 
+    <!-- Modal Compartir Insignia (Template PNG + Redes Sociales + Difusión n8n) -->
+    <div class="modal fade" id="modalCompartirInsignia" tabindex="-1" aria-labelledby="tituloModalCompartir" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border rounded-3 overflow-hidden">
+                <div class="modal-header bg-white border-bottom py-3">
+                    <h2 class="modal-title fw-semibold h6 mb-0" id="tituloModalCompartir">
+                        <i class="fa-solid fa-share-nodes text-primary me-2" aria-hidden="true"></i>Compartir logro solidario
+                    </h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3 text-center">
+                        <canvas id="canvasTarjetaInsignia" width="800" height="420" class="img-fluid rounded-3 border shadow-sm" style="max-height: 270px;"></canvas>
+                        <div class="mt-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="descargarTarjetaInsigniaPng()">
+                                <i class="fa-solid fa-download me-1" aria-hidden="true"></i>Descargar tarjeta PNG (Instagram / Stories)
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="textoCompartirInsignia" class="form-label small fw-semibold">Texto sugerido para publicar</label>
+                        <textarea id="textoCompartirInsignia" class="form-control form-control-sm" rows="3"></textarea>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <a id="linkShareWhatsapp" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success">
+                            <i class="fa-brands fa-whatsapp me-1" aria-hidden="true"></i>WhatsApp
+                        </a>
+                        <a id="linkShareTwitter" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-dark">
+                            <i class="fa-brands fa-x-twitter me-1" aria-hidden="true"></i>X / Twitter
+                        </a>
+                        <a id="linkShareLinkedin" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary">
+                            <i class="fa-brands fa-linkedin me-1" aria-hidden="true"></i>LinkedIn
+                        </a>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="copiarTextoInsignia()">
+                            <i class="fa-regular fa-copy me-1" aria-hidden="true"></i><span id="labelCopiarTexto">Copiar texto</span>
+                        </button>
+                    </div>
+
+                    <div class="p-3 rounded-2 bg-light border d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div class="small">
+                            <strong class="text-dark d-block">Difusión institucional automática (n8n — CU-55)</strong>
+                            <span class="text-muted">Dispara el flujo low-code de DonaTrack para publicar y auditar tu logro en redes institucionales.</span>
+                        </div>
+                        <form id="formDifusionN8n" method="post" action="/donante/incentivos/insignias/0/publicar" class="d-inline">
+                            <input type="hidden" name="redSocial" value="N8N_INSTITUCIONAL">
+                            <input type="hidden" name="donanteId" th:value="${donanteId}">
+                            <button type="submit" class="btn btn-sm btn-dt-primary">
+                                <i class="fa-solid fa-bolt me-1" aria-hidden="true"></i>Difundir vía n8n
+                            </button>
+                        </form>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-top py-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script th:inline="javascript">
+        var insigniaActivaNombre = 'logro-donatrack';
+
+        function abrirModalCompartirInsignia(btn) {
+            var id = btn.getAttribute('data-id');
+            var nombre = btn.getAttribute('data-nombre') || 'Insignia Solidaria';
+            var desc = btn.getAttribute('data-desc') || 'Reconocimiento por impacto comunitario';
+            var categoria = btn.getAttribute('data-categoria') || 'COLABORADOR';
+            var donante = btn.getAttribute('data-donante') || 'Donante DonaTrack';
+            insigniaActivaNombre = nombre.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+            var texto = '🎉 ¡Desbloqueé la insignia "' + nombre + '" en DonaTrack! ' + desc + '. Sumate a colaborar con comedores y entidades de CABA y AMBA. #DonaTrack #ImpactoSocial';
+            var txtEl = document.getElementById('textoCompartirInsignia');
+            if (txtEl) txtEl.value = texto;
+
+            actualizarLinksRedes(texto);
+            if (txtEl) {
+                txtEl.oninput = function() { actualizarLinksRedes(txtEl.value); };
+            }
+
+            var form = document.getElementById('formDifusionN8n');
+            if (form) form.action = '/donante/incentivos/insignias/' + encodeURIComponent(id) + '/publicar';
+
+            dibujarTarjetaInsignia(donante, nombre, desc, categoria);
+
+            var modalEl = document.getElementById('modalCompartirInsignia');
+            if (modalEl && typeof bootstrap !== 'undefined') {
+                (bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl)).show();
+            }
+        }
+
+        function actualizarLinksRedes(texto) {
+            var enc = encodeURIComponent(texto);
+            var urlApp = encodeURIComponent(window.location.origin);
+            var wa = document.getElementById('linkShareWhatsapp');
+            var tw = document.getElementById('linkShareTwitter');
+            var li = document.getElementById('linkShareLinkedin');
+            if (wa) wa.href = 'https://wa.me/?text=' + enc;
+            if (tw) tw.href = 'https://twitter.com/intent/tweet?text=' + enc;
+            if (li) li.href = 'https://www.linkedin.com/sharing/share-offsite/?url=' + urlApp;
+        }
+
+        function copiarTextoInsignia() {
+            var txtEl = document.getElementById('textoCompartirInsignia');
+            var lbl = document.getElementById('labelCopiarTexto');
+            if (!txtEl) return;
+            navigator.clipboard.writeText(txtEl.value).then(function() {
+                if (lbl) {
+                    lbl.textContent = '¡Copiado!';
+                    setTimeout(function() { lbl.textContent = 'Copiar texto'; }, 2000);
+                }
+            }).catch(function() {
+                txtEl.select();
+                document.execCommand('copy');
+            });
+        }
+
+        function dibujarTarjetaInsignia(donante, nombre, desc, categoria) {
+            var canvas = document.getElementById('canvasTarjetaInsignia');
+            if (!canvas) return;
+            var ctx = canvas.getContext('2d');
+            var w = canvas.width, h = canvas.height;
+
+            var grad = ctx.createLinearGradient(0, 0, w, h);
+            grad.addColorStop(0, '#0f172a');
+            grad.addColorStop(0.55, '#0f766e');
+            grad.addColorStop(1, '#115e59');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+
+            // Marco decorativo
+            ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(24, 24, w - 48, h - 48);
+
+            // Cabecera
+            ctx.fillStyle = '#99f6e4';
+            ctx.font = 'bold 18px sans-serif';
+            ctx.fillText('DONATRACK · RECONOCIMIENTO SOLIDARIO', 56, 78);
+
+            // Medalla circular
+            ctx.beginPath();
+            ctx.arc(w - 115, 115, 48, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255,255,255,0.14)';
+            ctx.fill();
+            ctx.strokeStyle = '#5eead4';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            ctx.fillStyle = '#fef08a';
+            ctx.font = 'bold 40px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('★', w - 115, 129);
+            ctx.textAlign = 'left';
+
+            // Título de la insignia
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 40px sans-serif';
+            ctx.fillText(nombre.substring(0, 32), 56, 170);
+
+            // Descripción
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '20px sans-serif';
+            ctx.fillText(desc.substring(0, 65), 56, 215);
+
+            // Otorgada a
+            ctx.fillStyle = '#99f6e4';
+            ctx.font = 'bold 16px sans-serif';
+            ctx.fillText('OTORGADA A', 56, 285);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 28px sans-serif';
+            ctx.fillText(donante.substring(0, 36), 56, 320);
+
+            // Pie
+            ctx.fillStyle = 'rgba(255,255,255,0.75)';
+            ctx.font = '16px sans-serif';
+            ctx.fillText('Categoría: ' + categoria + '   ·   #DonaTrack #ImpactoSocial', 56, 368);
+        }
+
+        function descargarTarjetaInsigniaPng() {
+            var canvas = document.getElementById('canvasTarjetaInsignia');
+            if (!canvas) return;
+            var link = document.createElement('a');
+            link.download = 'donatrack-' + insigniaActivaNombre + '.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+
         document.addEventListener('DOMContentLoaded', function() {
             var canvas = document.getElementById('evolucionMensualChart');
             if (!canvas || typeof Chart === 'undefined') return;

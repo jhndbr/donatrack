@@ -1,11 +1,25 @@
 package com.donatrack.common.dto;
 
 import com.donatrack.common.enums.CanalNotificacion;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import java.io.Serializable;
 
-public class NotificacionRequestDto {
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class NotificacionRequestDto implements Serializable {
+    private static final long serialVersionUID = 1L;
+
+    @NotBlank(message = "El destinatario es obligatorio")
     private String destinatario;
+
+    @NotNull(message = "El canal de notificación es obligatorio")
     private CanalNotificacion canal;
+
+    @NotBlank(message = "El asunto es obligatorio")
     private String asunto;
+
+    @NotBlank(message = "El cuerpo del mensaje es obligatorio")
     private String cuerpo;
 
     public NotificacionRequestDto() {}

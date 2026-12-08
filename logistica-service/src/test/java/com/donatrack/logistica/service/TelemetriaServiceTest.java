@@ -68,6 +68,7 @@ public class TelemetriaServiceTest {
 
     @Test
     void testFlotaEnVivoCalculaAntiguedadYEstadoRuta() {
+        camion.setChoferNombre("Carlos Gómez");
         when(camionRepository.findByActivoTrue()).thenReturn(List.of(camion));
         when(rutaRepository.findByIdCamionAndEstadoIn(eq("CAM-01"), anyList())).thenReturn(List.of());
 
@@ -75,7 +76,27 @@ public class TelemetriaServiceTest {
 
         assertEquals(1, flota.size());
         assertEquals("AF123CD", flota.get(0).patente());
+        assertEquals("Carlos Gómez", flota.get(0).choferNombre());
         assertEquals("DISPONIBLE", flota.get(0).estadoRuta());
         assertNotNull(flota.get(0).antiguedadMinutos());
+    }
+
+    @Test
+    void testRegistrarTelemetriaSoloPorPatenteSinIdCamion() {
+        when(camionRepository.findByPatente("AF123CD")).thenReturn(Optional.of(camion));
+        when(camionRepository.save(any(Camion.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(gpsRepository.save(any(UbicacionGPS.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        TelemetriaRequestDto dto = new TelemetriaRequestDto(
+                null, "AF123CD", -34.6112, -58.3999, 32.0, LocalDateTime.now().plusSeconds(5), "Av. Rivadavia 2000, CABA"
+        );
+
+        UbicacionGPS res = telemetriaService.registrarTelemetria(dto);
+
+        assertEquals("CAM-01", res.getIdCamion());
+        assertEquals("AF123CD", res.getPatente());
+        assertEquals(-34.6112, camion.getUbicacionActual().getLatitud());
+        assertEquals(-58.3999, camion.getUbicacionActual().getLongitud());
+        verify(camionRepository).save(camion);
     }
 }

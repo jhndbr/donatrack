@@ -15,6 +15,9 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.Signature;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.concurrent.atomic.AtomicReference;
@@ -112,11 +115,13 @@ class GatewayFiltersTest {
             return Mono.empty();
         };
 
-        // 1. Ruta pública de donaciones
+        // 1. Ruta pública de donaciones (verifica limpieza de todos los headers de identidad falsos)
         MockServerWebExchange exPublic = MockServerWebExchange.from(
                 MockServerHttpRequest.get("/api/v1/donaciones/publico/resumen")
                         .header("X-Gateway-Verified", "true")
                         .header("X-Authenticated-User", "spoofed")
+                        .header("X-User-Id", "spoofed-id")
+                        .header("X-User-Roles", "ROLE_ADMIN")
                         .build()
         );
         authFilter.filter(exPublic, chain).block();
@@ -124,6 +129,8 @@ class GatewayFiltersTest {
         assertNotNull(capturedExchange.get());
         assertNull(capturedExchange.get().getRequest().getHeaders().getFirst("X-Gateway-Verified"));
         assertNull(capturedExchange.get().getRequest().getHeaders().getFirst("X-Authenticated-User"));
+        assertNull(capturedExchange.get().getRequest().getHeaders().getFirst("X-User-Id"));
+        assertNull(capturedExchange.get().getRequest().getHeaders().getFirst("X-User-Roles"));
 
         // 2. Ruta pública de registro de persona jurídica (POST /api/v1/personas-donantes/juridica)
         MockServerWebExchange exRegistroJuridica = MockServerWebExchange.from(
@@ -278,5 +285,84 @@ class GatewayFiltersTest {
 
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exchange.getResponse().getStatusCode());
         assertNotNull(exchange.getResponse().getHeaders().getFirst("X-Correlation-Id"));
+    }
+
+    @Test
+    @DisplayName("AuthenticationGatewayFilter verifica criptográficamente RS256 y rechaza firmas falsas aunque tengan /realms/")
+    void testAuthFilterVerifiesRs256Cryptographically() throws Exception {
+        KeyPairGenerator gen = KeyPairGenerator.getInstance("RSA");
+        gen.initialize(2048);
+        KeyPair keyPair = gen.generateKeyPair();
+        authFilter.registerPublicKey("test-kid-1", keyPair.getPublic());
+
+        long futureExp = Instant.now().getEpochSecond() + 3600;
+        String headerB64 = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":\"test-kid-1\"}".getBytes(StandardCharsets.UTF_8));
+        String payloadB64 = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(("{\"sub\":\"kc-user\",\"iss\":\"http://localhost:8081/realms/donatrack\",\"realm_access\":{\"roles\":[\"ROLE_DONANTE\"]},\"exp\":" + futureExp + "}").getBytes(StandardCharsets.UTF_8));
+
+        Signature sig = Signature.getInstance("SHA256withRSA");
+        sig.initSign(keyPair.getPrivate());
+        sig.update((headerB64 + "." + payloadB64).getBytes(StandardCharsets.UTF_8));
+        String validToken = headerB64 + "." + payloadB64 + "." + Base64.getUrlEncoder().withoutPadding().encodeToString(sig.sign());
+
+        GatewayFilterChain chain = exchange -> Mono.empty();
+        MockServerWebExchange validEx = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/api/v1/donaciones")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + validToken)
+                        .build()
+        );
+        authFilter.filter(validEx, chain).block();
+        assertNull(validEx.getResponse().getStatusCode());
+
+        // Firma falsificada de 256 bytes con iss=/realms/ debe ser rechazada
+        String forgedSig = Base64.getUrlEncoder().withoutPadding().encodeToString(new byte[256]);
+        String forgedToken = headerB64 + "." + payloadB64 + "." + forgedSig;
+        MockServerWebExchange forgedEx = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/api/v1/donaciones")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + forgedToken)
+                        .build()
+        );
+        authFilter.filter(forgedEx, chain).block();
+        assertEquals(HttpStatus.UNAUTHORIZED, forgedEx.getResponse().getStatusCode());
+    }
+
+    @Test
+    @DisplayName("AuthenticationGatewayFilter aplica RBAC por ruta devolviendo 403 si el rol no es suficiente")
+    void testAuthFilterEnforcesRbacPerRoute() {
+        GatewayFilterChain chain = exchange -> Mono.empty();
+        long futureExp = Instant.now().getEpochSecond() + 3600;
+        String donanteToken = buildSampleJwt("{\"sub\":\"donante-1\",\"realm_access\":{\"roles\":[\"ROLE_DONANTE\"]},\"exp\":" + futureExp + "}");
+
+        MockServerWebExchange forbiddenEx = MockServerWebExchange.from(
+                MockServerHttpRequest.put("/api/v1/donaciones/matchmaking/config")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + donanteToken)
+                        .build()
+        );
+        authFilter.filter(forbiddenEx, chain).block();
+        assertEquals(HttpStatus.FORBIDDEN, forbiddenEx.getResponse().getStatusCode());
+
+        String adminToken = buildSampleJwt("{\"sub\":\"admin-1\",\"realm_access\":{\"roles\":[\"ROLE_ADMIN\"]},\"exp\":" + futureExp + "}");
+        MockServerWebExchange allowedEx = MockServerWebExchange.from(
+                MockServerHttpRequest.put("/api/v1/donaciones/matchmaking/config")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .build()
+        );
+        authFilter.filter(allowedEx, chain).block();
+        assertNull(allowedEx.getResponse().getStatusCode());
+    }
+
+    @Test
+    @DisplayName("AuthenticationGatewayFilter rechaza JWT sin claim exp en modo estricto")
+    void testAuthFilterRejectsMissingExpInStrictMode() {
+        GatewayFilterChain chain = exchange -> Mono.empty();
+        String noExpToken = buildSampleJwt("{\"sub\":\"user-no-exp\",\"roles\":[\"ROLE_DONANTE\"]}");
+        MockServerWebExchange ex = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/api/v1/donaciones")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + noExpToken)
+                        .build()
+        );
+        authFilter.filter(ex, chain).block();
+        assertEquals(HttpStatus.UNAUTHORIZED, ex.getResponse().getStatusCode());
     }
 }

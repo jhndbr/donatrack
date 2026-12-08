@@ -3,6 +3,7 @@ package com.donatrack.frontend.controller;
 import com.donatrack.frontend.security.AuthInterceptor;
 import com.donatrack.frontend.security.UserSession;
 import com.donatrack.frontend.service.ApiClientService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,6 +28,11 @@ public class GlobalNotificationsAdvice {
 
     public GlobalNotificationsAdvice(ApiClientService apiClient) {
         this.apiClient = apiClient;
+    }
+
+    @ModelAttribute("currentPath")
+    public String populateCurrentPath(HttpServletRequest request) {
+        return (request != null && request.getRequestURI() != null) ? request.getRequestURI() : "";
     }
 
     @ModelAttribute

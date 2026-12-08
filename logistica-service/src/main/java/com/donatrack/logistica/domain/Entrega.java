@@ -2,6 +2,7 @@ package com.donatrack.logistica.domain;
 
 import com.donatrack.common.enums.CanalNotificacion;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Version;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
@@ -22,6 +23,9 @@ public class Entrega {
 
     @Id
     private String id;
+
+    @Version
+    private Long version;
 
     @Indexed
     private String idRuta;

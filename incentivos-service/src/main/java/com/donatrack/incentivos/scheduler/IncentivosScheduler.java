@@ -110,10 +110,13 @@ public class IncentivosScheduler {
                 .filter(p -> !p.isCompletada() && p.getMision().getTipo() == com.donatrack.incentivos.domain.Mision.TipoMision.RACHA)
                 .toList();
 
+        java.time.YearMonth mesAnterior = java.time.YearMonth.now().minusMonths(1);
         for (ProgresoMision p : progresosRacha) {
             PerfilDonanteIncentivo perfil = perfilRepository.findByIdDonante(p.getIdDonante()).orElse(null);
             if (perfil != null) {
-                if (perfil.getUltimaDonacionFecha() == null || perfil.getUltimaDonacionFecha().isBefore(LocalDate.now().minusDays(30))) {
+                boolean sinActividadMesAnterior = perfil.getUltimaDonacionFecha() == null
+                        || java.time.YearMonth.from(perfil.getUltimaDonacionFecha()).isBefore(mesAnterior);
+                if (sinActividadMesAnterior) {
                     p.resetearProgreso();
                     progresoRepository.save(p);
                     perfil.setRachaMesesConsecutivos(0);

@@ -1,6 +1,7 @@
 package com.donatrack.logistica.domain;
 
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Version;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
@@ -22,7 +23,10 @@ public class Ruta {
     @Id
     private String id;
 
-    @Indexed
+    @Version
+    private Long version;
+
+    @Indexed(unique = true, sparse = true)
     private String loteId;
 
     private String idCamion;

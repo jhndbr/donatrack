@@ -38,13 +38,17 @@
       "directAccessGrantsEnabled": true,
       "standardFlowEnabled": true,
       "redirectUris": [
-        "http://localhost:8080/*",
+        "http://localhost:8086/oauth2/callback",
         "http://localhost:8086/*",
+        "http://localhost:8080/*",
         "http://localhost:3000/*"
       ],
       "webOrigins": [
         "*"
       ],
+      "attributes": {
+        "post.logout.redirect.uris": "+"
+      },
       "defaultClientScopes": [
         "web-origins",
         "roles",

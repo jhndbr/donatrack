@@ -794,8 +794,8 @@ class FrontendControllersTest {
     }
 
     @Test
-    @DisplayName("GET /donante/donaciones?categoria=Alimentos filtra por categoría y expone categoriaSeleccionada en el modelo")
-    void testDonanteDonacionesFiltroPorCategoria() throws Exception {
+    @DisplayName("GET /donante/donaciones?subcategoria=arroz filtra por subcategoría y expone subcategoriaSeleccionada en el modelo")
+    void testDonanteDonacionesFiltroPorSubcategoria() throws Exception {
         UserSession donanteSession = new UserSession("donante_juan", "Juan Pérez", "juan.donante@example.com", "ROLE_DONANTE");
         donanteSession.setDonanteId(1L);
 
@@ -804,23 +804,22 @@ class FrontendControllersTest {
         Map<String, Object> donacionMock = new java.util.HashMap<>();
         donacionMock.put("id", 10L);
         donacionMock.put("estado", "EN_DEPOSITO");
-        donacionMock.put("categoria", "Alimentos");
-        donacionMock.put("subcategoria", "Arroz");
+        donacionMock.put("subcategoria", "arroz");
         donacionMock.put("cantidad", 10);
-        donacionMock.put("unidadMedida", "KG");
+        donacionMock.put("unidadMedida", "kg");
         donacionMock.put("fechaRecepcion", "2026-10-15T10:00:00");
-        when(apiClientService.listarDonacionesPaginadas(0, 8, null, 1L, null, "Alimentos")).thenReturn(Map.of(
+        when(apiClientService.listarDonacionesPaginadas(0, 8, null, 1L, "arroz")).thenReturn(Map.of(
                 "content", List.of(donacionMock),
                 "totalPages", 1,
                 "totalElements", 1
         ));
 
         mockMvc.perform(get("/donante/donaciones")
-                        .param("categoria", "Alimentos")
+                        .param("subcategoria", "arroz")
                         .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, donanteSession))
                 .andExpect(status().isOk())
                 .andExpect(view().name("donante/donaciones"))
-                .andExpect(model().attribute("categoriaSeleccionada", "Alimentos"));
+                .andExpect(model().attribute("subcategoriaSeleccionada", "arroz"));
     }
 
     @Test
@@ -1267,6 +1266,58 @@ class FrontendControllersTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/donante"))
                 .andExpect(flash().attributeExists("mensajeExito"));
+    }
+
+    @Test
+    @DisplayName("POST /admin/donaciones/nueva con parámetro descripcion con comas no parte el ítem y valida vencimiento")
+    @SuppressWarnings("unchecked")
+    void testAdminNuevaDonacionParametrosAlineadosConBackend() throws Exception {
+        UserSession session = new UserSession("admin", "Administrador Central", "admin@donatrack.org", "ROLE_ADMIN");
+
+        when(apiClientService.crearDonacionSegmentadaConDetalle(eq(1L), any(), isNull()))
+                .thenReturn(new ApiClientService.OperacionResult(true, "OK"));
+
+        mockMvc.perform(post("/admin/donaciones/nueva")
+                        .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, session)
+                        .param("donanteId", "1")
+                        .param("descripcion", "Leche entera, larga vida 1L")
+                        .param("subcategoria", "leche")
+                        .param("cantidad", "24")
+                        .param("unidadMedida", "litros")
+                        .param("esUsado", "false")
+                        .param("fechaVencimiento", "2028-01-15"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin"))
+                .andExpect(flash().attributeExists("mensajeExito"));
+
+        org.mockito.ArgumentCaptor<List<Map<String, Object>>> captor = org.mockito.ArgumentCaptor.forClass(List.class);
+        org.mockito.Mockito.verify(apiClientService).crearDonacionSegmentadaConDetalle(eq(1L), captor.capture(), isNull());
+        List<Map<String, Object>> bienesEnviados = captor.getValue();
+        org.junit.jupiter.api.Assertions.assertEquals(1, bienesEnviados.size());
+        Map<String, Object> bien = bienesEnviados.get(0);
+        org.junit.jupiter.api.Assertions.assertEquals("Leche entera, larga vida 1L", bien.get("descripcion"));
+        org.junit.jupiter.api.Assertions.assertEquals("Bienes Generales", bien.get("categoria"));
+        org.junit.jupiter.api.Assertions.assertEquals("leche", bien.get("subcategoria"));
+        org.junit.jupiter.api.Assertions.assertEquals(24.0, bien.get("cantidad"));
+        org.junit.jupiter.api.Assertions.assertEquals("litros", bien.get("unidadMedida"));
+        org.junit.jupiter.api.Assertions.assertEquals(false, bien.get("esUsado"));
+        org.junit.jupiter.api.Assertions.assertEquals("2028-01-15", bien.get("fechaVencimiento"));
+        org.junit.jupiter.api.Assertions.assertNull(bien.get("fotoUrl"));
+
+        // Vencimiento en el pasado debe ser rechazado antes de invocar al backend
+        mockMvc.perform(post("/admin/donaciones/nueva")
+                        .sessionAttr(com.donatrack.frontend.security.AuthInterceptor.SESSION_USER_KEY, session)
+                        .param("donanteId", "1")
+                        .param("descripcion", "Yogur vencido")
+                        .param("categoria", "Alimentos")
+                        .param("subcategoria", "leche")
+                        .param("cantidad", "5")
+                        .param("unidadMedida", "litros")
+                        .param("esUsado", "false")
+                        .param("fechaVencimiento", "2020-01-01"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/donaciones/nueva"))
+                .andExpect(flash().attributeExists("mensajeError"));
     }
 }
 

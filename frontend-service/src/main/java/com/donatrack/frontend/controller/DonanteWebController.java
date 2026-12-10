@@ -107,15 +107,12 @@ public class DonanteWebController {
     public String donaciones(Model model,
                              @RequestParam(value = "donanteId", required = false) Long donanteId,
                              @RequestParam(value = "estado", required = false) String estado,
-                             @RequestParam(value = "categoria", required = false) String categoria,
                              @RequestParam(value = "subcategoria", required = false) String subcategoria,
                              @RequestParam(value = "page", defaultValue = "0") int page,
                              @RequestParam(value = "size", defaultValue = "8") int size,
                              HttpSession session) {
         Long resolvedId = resolveDonanteId(session, donanteId);
-        Map<String, Object> pageData = (categoria != null && !categoria.isBlank())
-                ? apiClient.listarDonacionesPaginadas(page, size, estado, resolvedId, subcategoria, categoria)
-                : apiClient.listarDonacionesPaginadas(page, size, estado, resolvedId, subcategoria);
+        Map<String, Object> pageData = apiClient.listarDonacionesPaginadas(page, size, estado, resolvedId, subcategoria);
 
         List<Map<String, Object>> donaciones;
         int totalPaginas = 1;
@@ -132,11 +129,6 @@ public class DonanteWebController {
         } else {
             // Fallback
             List<Map<String, Object>> misDonaciones = apiClient.listarDonaciones(estado, resolvedId);
-            if (categoria != null && !categoria.isBlank()) {
-                misDonaciones = misDonaciones.stream()
-                        .filter(d -> categoria.equalsIgnoreCase((String) d.get("categoria")))
-                        .toList();
-            }
             if (subcategoria != null && !subcategoria.isBlank()) {
                 misDonaciones = misDonaciones.stream()
                         .filter(d -> subcategoria.equalsIgnoreCase((String) d.get("subcategoria")))
@@ -153,7 +145,6 @@ public class DonanteWebController {
         model.addAttribute("donanteId", resolvedId);
         model.addAttribute("donaciones", donaciones);
         model.addAttribute("estadoSeleccionado", estado);
-        model.addAttribute("categoriaSeleccionada", categoria);
         model.addAttribute("subcategoriaSeleccionada", subcategoria);
         model.addAttribute("paginaActual", paginaActual);
         model.addAttribute("totalPaginas", totalPaginas);

@@ -29,7 +29,7 @@
     <div class="card p-3 mb-4">
         <form action="/donante/donaciones" method="get" class="row g-2 align-items-end">
             <input type="hidden" name="donanteId" th:value="${donanteId}">
-            <div class="col-md-4">
+            <div class="col-md-5">
                 <label class="form-label">Estado</label>
                 <select name="estado" class="form-select">
                     <option value="">Todos los estados</option>
@@ -42,19 +42,7 @@
                     <option value="VENCIDA" th:selected="${estadoSeleccionado == 'VENCIDA'}">Vencida</option>
                 </select>
             </div>
-            <div class="col-md-3">
-                <label class="form-label">Categoría</label>
-                <select name="categoria" class="form-select">
-                    <option value="">Todas las categorías</option>
-                    <option value="Alimentos" th:selected="${categoriaSeleccionada == 'Alimentos'}">Alimentos</option>
-                    <option value="Vestimenta" th:selected="${categoriaSeleccionada == 'Vestimenta'}">Vestimenta</option>
-                    <option value="Mobiliario" th:selected="${categoriaSeleccionada == 'Mobiliario'}">Mobiliario</option>
-                    <option value="Salud" th:selected="${categoriaSeleccionada == 'Salud'}">Salud</option>
-                    <option value="Educación" th:selected="${categoriaSeleccionada == 'Educación'}">Educación</option>
-                    <option value="Higiene" th:selected="${categoriaSeleccionada == 'Higiene'}">Higiene</option>
-                </select>
-            </div>
-            <div class="col-md-3">
+            <div class="col-md-5">
                 <label class="form-label">Subcategoría</label>
                 <input type="text" name="subcategoria" class="form-control" placeholder="arroz, fideos, abrigo..." th:value="${subcategoriaSeleccionada}">
             </div>
@@ -145,18 +133,18 @@
             <nav aria-label="Navegación de páginas">
                 <ul class="pagination pagination-sm mb-0">
                     <li th:class="'page-item ' + (${paginaActual == 0} ? 'disabled' : '')">
-                        <a class="page-link" th:href="@{/donante/donaciones(page=${paginaActual - 1}, size=${size}, estado=${estadoSeleccionado}, categoria=${categoriaSeleccionada}, subcategoria=${subcategoriaSeleccionada})}">
+                        <a class="page-link" th:href="@{/donante/donaciones(page=${paginaActual - 1}, size=${size}, estado=${estadoSeleccionado}, subcategoria=${subcategoriaSeleccionada})}">
                             Anterior
                         </a>
                     </li>
                     <li th:each="i : ${#numbers.sequence(0, totalPaginas - 1)}"
                         th:class="'page-item ' + (${i == paginaActual} ? 'active' : '')">
                         <a class="page-link"
-                           th:href="@{/donante/donaciones(page=${i}, size=${size}, estado=${estadoSeleccionado}, categoria=${categoriaSeleccionada}, subcategoria=${subcategoriaSeleccionada})}"
+                           th:href="@{/donante/donaciones(page=${i}, size=${size}, estado=${estadoSeleccionado}, subcategoria=${subcategoriaSeleccionada})}"
                            th:text="${i + 1}">1</a>
                     </li>
                     <li th:class="'page-item ' + (${paginaActual + 1 >= totalPaginas} ? 'disabled' : '')">
-                        <a class="page-link" th:href="@{/donante/donaciones(page=${paginaActual + 1}, size=${size}, estado=${estadoSeleccionado}, categoria=${categoriaSeleccionada}, subcategoria=${subcategoriaSeleccionada})}">
+                        <a class="page-link" th:href="@{/donante/donaciones(page=${paginaActual + 1}, size=${size}, estado=${estadoSeleccionado}, subcategoria=${subcategoriaSeleccionada})}">
                             Siguiente
                         </a>
                     </li>

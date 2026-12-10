@@ -117,92 +117,82 @@
                         </div>
 
                         <div class="d-flex justify-content-between align-items-center mb-3 pt-2 border-top">
-                            <h3 class="h6 fw-bold text-dark mb-0">Ítems recibidos</h3>
+                            <div>
+                                <h3 class="h6 fw-bold text-dark mb-0">Ítems recibidos</h3>
+                                <small class="text-muted">Cada subcategoría distinta se registrará como una donación segmentada en depósito.</small>
+                            </div>
                             <button type="button" class="btn btn-sm btn-outline-secondary" onclick="agregarOtroBienCarga()">
                                 <i class="fa-solid fa-plus me-1" aria-hidden="true"></i>Agregar otro ítem
                             </button>
                         </div>
 
+                        <datalist id="subcategoriasAdminList">
+                            <option value="arroz">arroz</option>
+                            <option value="fideos">fideos</option>
+                            <option value="leche">leche</option>
+                            <option value="harina">harina</option>
+                            <option value="aceite">aceite</option>
+                            <option value="azucar">azucar</option>
+                            <option value="lentejas">lentejas</option>
+                            <option value="polenta">polenta</option>
+                            <option value="yerba">yerba</option>
+                            <option value="puré de tomate">puré de tomate</option>
+                            <option value="frazadas">frazadas</option>
+                            <option value="camperas">camperas</option>
+                            <option value="calzado">calzado</option>
+                            <option value="pañales">pañales</option>
+                            <option value="lavandina">lavandina</option>
+                            <option value="jabon">jabon</option>
+                            <option value="cuadernos">cuadernos</option>
+                            <option value="utiles escolares">utiles escolares</option>
+                            <option value="colchones">colchones</option>
+                            <option value="mobiliario">mobiliario</option>
+                        </datalist>
+
                         <div id="contenedorBienesCarga">
                             <div class="item-bien-carga border rounded-3 p-3 bg-light mb-3">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="badge bg-white text-dark border item-numero-badge">Ítem #1</span>
+                                </div>
+
                                 <div class="row g-3 mb-3">
-                                    <div class="col-md-6">
+                                    <div class="col-md-7">
                                         <label class="form-label">Descripción del bien <span class="text-danger">*</span></label>
-                                        <input type="text" name="nombreBien" class="form-control" placeholder="Ej. Leche larga vida, fideos secos, calzado" required>
+                                        <input type="text" name="descripcion" class="form-control" placeholder="Ej. Leche entera larga vida 1L" required>
                                     </div>
-                                    <div class="col-md-3">
-                                        <label class="form-label">Categoría <span class="text-danger">*</span></label>
-                                        <select name="categoria" class="form-select" required>
-                                            <option value="Alimentos" selected>Alimentos</option>
-                                            <option value="Vestimenta">Vestimenta</option>
-                                            <option value="Mobiliario">Mobiliario</option>
-                                            <option value="Salud e Higiene">Salud e Higiene</option>
-                                            <option value="Útiles Escolares">Útiles Escolares</option>
-                                            <option value="Bienes Generales">Bienes Generales</option>
-                                        </select>
-                                    </div>
-                                    <div class="col-md-3">
-                                        <label class="form-label">Condición</label>
-                                        <select name="esUsado" class="form-select">
-                                            <option value="false" selected>Nuevo / Sin uso</option>
-                                            <option value="true">Usado en buen estado</option>
-                                        </select>
+                                    <div class="col-md-5">
+                                        <label class="form-label">Subcategoría (etiqueta) <span class="text-danger">*</span></label>
+                                        <input type="text" name="subcategoria" class="form-control" list="subcategoriasAdminList"
+                                               placeholder="Ej. leche, arroz, fideos, frazadas..." required autocomplete="off">
                                     </div>
                                 </div>
 
                                 <div class="row g-3">
-                                    <div class="col-md-4">
-                                        <label class="form-label">Subcategoría <span class="text-danger">*</span></label>
-                                        <input type="text" name="subcategoria" class="form-control" list="subcategoriasAdminList"
-                                               placeholder="Ej. fideos, arroz, leche, frazadas..." required autocomplete="off">
-                                        <datalist id="subcategoriasAdminList">
-                                            <option value="fideos">fideos</option>
-                                            <option value="arroz">arroz</option>
-                                            <option value="leche">leche</option>
-                                            <option value="harina">harina</option>
-                                            <option value="aceite">aceite</option>
-                                            <option value="azucar">azucar</option>
-                                            <option value="lentejas">lentejas</option>
-                                            <option value="polenta">polenta</option>
-                                            <option value="frazadas">frazadas</option>
-                                            <option value="camperas">camperas</option>
-                                            <option value="calzado">calzado</option>
-                                            <option value="pañales">pañales</option>
-                                            <option value="articulos_higiene">articulos_higiene</option>
-                                            <option value="limpieza">limpieza</option>
-                                            <option value="utiles_escolares">utiles_escolares</option>
-                                            <option value="mobiliario">mobiliario</option>
-                                            <option value="ALIMENTOS_NO_PERECEDEROS">ALIMENTOS_NO_PERECEDEROS</option>
-                                            <option value="LACTEOS">LACTEOS</option>
-                                            <option value="FRESCOS">FRESCOS</option>
-                                            <option value="ROPA_ABRIGO">ROPA_ABRIGO</option>
-                                        </datalist>
-                                    </div>
-
-                                    <div class="col-md-2">
+                                    <div class="col-6 col-md-2">
                                         <label class="form-label">Cantidad <span class="text-danger">*</span></label>
                                         <input type="number" step="0.1" min="0.1" name="cantidad" class="form-control" placeholder="50" required>
                                     </div>
-
-                                    <div class="col-md-2">
+                                    <div class="col-6 col-md-3">
                                         <label class="form-label">Unidad <span class="text-danger">*</span></label>
                                         <select name="unidadMedida" class="form-select" required>
-                                            <option value="UNIDADES">Unidades</option>
-                                            <option value="KG">Kilogramos (kg)</option>
-                                            <option value="LITROS">Litros (L)</option>
-                                            <option value="CAJAS">Cajas</option>
-                                            <option value="BULTOS">Bultos</option>
+                                            <option value="kg" selected>Kilogramos (kg)</option>
+                                            <option value="litros">Litros (L)</option>
+                                            <option value="unidades">Unidades</option>
+                                            <option value="paquetes">Paquetes</option>
+                                            <option value="cajas">Cajas</option>
+                                            <option value="bultos">Bultos</option>
                                         </select>
                                     </div>
-
-                                    <div class="col-md-2">
-                                        <label class="form-label">Vencimiento</label>
-                                        <input type="date" name="fechaVencimiento" class="form-control">
+                                    <div class="col-md-3">
+                                        <label class="form-label">Condición <span class="text-danger">*</span></label>
+                                        <select name="esUsado" class="form-select" required>
+                                            <option value="false" selected>Nuevo / Sin uso</option>
+                                            <option value="true">Usado en buen estado</option>
+                                        </select>
                                     </div>
-
-                                    <div class="col-md-2">
-                                        <label class="form-label">Foto URL <small class="text-muted">(opc.)</small></label>
-                                        <input type="url" name="fotoUrl" class="form-control" placeholder="https://...">
+                                    <div class="col-md-4">
+                                        <label class="form-label">Vencimiento <small class="text-muted fw-normal">(opcional)</small></label>
+                                        <input type="date" name="fechaVencimiento" class="form-control input-fecha-vencimiento">
                                     </div>
                                 </div>
                             </div>
@@ -230,28 +220,61 @@
             });
         }
 
+        function obtenerFechaHoyIso() {
+            var hoy = new Date();
+            var mes = String(hoy.getMonth() + 1).padStart(2, '0');
+            var dia = String(hoy.getDate()).padStart(2, '0');
+            return hoy.getFullYear() + '-' + mes + '-' + dia;
+        }
+
+        function actualizarNumeracionItems() {
+            var items = document.querySelectorAll('#contenedorBienesCarga .item-bien-carga');
+            items.forEach(function(item, idx) {
+                var badge = item.querySelector('.item-numero-badge');
+                if (badge) {
+                    badge.textContent = 'Ítem #' + (idx + 1);
+                }
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            var hoyIso = obtenerFechaHoyIso();
+            document.querySelectorAll('.input-fecha-vencimiento').forEach(function(inp) {
+                inp.min = hoyIso;
+            });
+        });
+
         function agregarOtroBienCarga() {
             var contenedor = document.getElementById('contenedorBienesCarga');
             var original = contenedor.querySelector('.item-bien-carga');
             if (!original) return;
             var clon = original.cloneNode(true);
+            var hoyIso = obtenerFechaHoyIso();
             clon.querySelectorAll('input').forEach(function(inp) {
                 if (inp.type === 'checkbox') inp.checked = false;
                 else inp.value = '';
+                if (inp.classList.contains('input-fecha-vencimiento')) {
+                    inp.min = hoyIso;
+                }
             });
+            clon.querySelectorAll('select').forEach(function(sel) {
+                sel.selectedIndex = 0;
+            });
+            var headerBar = clon.querySelector('.d-flex.justify-content-between.align-items-center.mb-2');
             var existingRemove = clon.querySelector('.btn-quitar-item');
-            if (!existingRemove) {
-                var headerBar = document.createElement('div');
-                headerBar.className = 'd-flex justify-content-end mb-2';
+            if (!existingRemove && headerBar) {
                 var btnRemove = document.createElement('button');
                 btnRemove.type = 'button';
                 btnRemove.className = 'btn btn-sm btn-outline-danger btn-quitar-item';
-                btnRemove.textContent = 'Quitar ítem';
-                btnRemove.onclick = function() { clon.remove(); };
+                btnRemove.innerHTML = '<i class="fa-solid fa-trash-can me-1" aria-hidden="true"></i>Quitar ítem';
+                btnRemove.onclick = function() {
+                    clon.remove();
+                    actualizarNumeracionItems();
+                };
                 headerBar.appendChild(btnRemove);
-                clon.prepend(headerBar);
             }
             contenedor.appendChild(clon);
+            actualizarNumeracionItems();
         }
     </script>
 </div>

@@ -287,26 +287,26 @@ echo -e "\n${YELLOW}4. Sembrando Donaciones con FOTOS REALES de productos en TOD
 # 4A. Donaciones EN_DEPOSITO (listas para Matchmaking en /admin/matchmaking)
 DON_DEP_1=$(extract_id "$(curl -s -X POST "$DONACIONES_URL/api/v1/donaciones/carga-segmentada?donanteId=$DON_MARIA" \
   -H "Content-Type: application/json" \
-  -d "[{\"descripcion\":\"Pack de leche entera larga vida 1L\",\"categoria\":\"Alimentos\",\"subcategoria\":\"leche\",\"cantidad\":60,\"unidadMedida\":\"litros\",\"esUsado\":false,\"fechaVencimiento\":\"2027-06-30\",\"fotoUrl\":\"$IMG_LECHE\"}]")")
+  -d "[{\"descripcion\":\"Pack de leche entera larga vida 1L\",\"categoria\":\"Bienes Generales\",\"subcategoria\":\"leche\",\"cantidad\":60,\"unidadMedida\":\"litros\",\"esUsado\":false,\"fechaVencimiento\":\"2027-06-30\"}]")")
 DON_DEP_2=$(extract_id "$(curl -s -X POST "$DONACIONES_URL/api/v1/donaciones/carga-segmentada?donanteId=$DON_TEXTIL" \
   -H "Content-Type: application/json" \
-  -d "[{\"descripcion\":\"Camperas térmicas impermeables nuevas (talles M y L)\",\"categoria\":\"Vestimenta\",\"subcategoria\":\"abrigos\",\"cantidad\":35,\"unidadMedida\":\"unidades\",\"esUsado\":false,\"fotoUrl\":\"$IMG_CAMPERAS\"}]")")
+  -d "[{\"descripcion\":\"Camperas térmicas impermeables nuevas (talles M y L)\",\"categoria\":\"Bienes Generales\",\"subcategoria\":\"abrigos\",\"cantidad\":35,\"unidadMedida\":\"unidades\",\"esUsado\":false}]")")
 DON_DEP_3=$(extract_id "$(curl -s -X POST "$DONACIONES_URL/api/v1/donaciones/carga-segmentada?donanteId=$DON_MOLINOS" \
   -H "Content-Type: application/json" \
-  -d "[{\"descripcion\":\"Bidones de aceite de girasol puro x 1.5L\",\"categoria\":\"Alimentos\",\"subcategoria\":\"aceite\",\"cantidad\":40,\"unidadMedida\":\"litros\",\"esUsado\":false,\"fechaVencimiento\":\"2027-09-15\",\"fotoUrl\":\"$IMG_ACEITE\"}]")")
+  -d "[{\"descripcion\":\"Bidones de aceite de girasol puro x 1.5L\",\"categoria\":\"Bienes Generales\",\"subcategoria\":\"aceite\",\"cantidad\":40,\"unidadMedida\":\"litros\",\"esUsado\":false,\"fechaVencimiento\":\"2027-09-15\"}]")")
 echo -e "  ${GREEN}[OK]${NC} EN_DEPOSITO: #$DON_DEP_1 (leche), #$DON_DEP_2 (camperas), #$DON_DEP_3 (aceite)"
 
 # 4B. Donación ASIGNACION_REALIZADA (lista para planificar lote)
 DON_ASIG=$(extract_id "$(curl -s -X POST "$DONACIONES_URL/api/v1/donaciones/carga-segmentada?donanteId=$DON_SOFIA" \
   -H "Content-Type: application/json" \
-  -d "[{\"descripcion\":\"Kits escolares de cuadernos, lápices y reglas\",\"categoria\":\"Útiles Escolares\",\"subcategoria\":\"utiles escolares\",\"cantidad\":45,\"unidadMedida\":\"unidades\",\"esUsado\":false,\"fotoUrl\":\"$IMG_UTILES\"}]")")
+  -d "[{\"descripcion\":\"Kits escolares de cuadernos, lápices y reglas\",\"categoria\":\"Bienes Generales\",\"subcategoria\":\"utiles escolares\",\"cantidad\":45,\"unidadMedida\":\"unidades\",\"esUsado\":false}]")")
 curl -s -X POST "$DONACIONES_URL/api/v1/donaciones/$DON_ASIG/asignar?entidadId=$ENT_PUENTE&necesidadId=$NEC_UTILES" >/dev/null
 echo -e "  ${GREEN}[OK]${NC} ASIGNACION_REALIZADA: #$DON_ASIG (útiles escolares -> Puente Solidario)"
 
 # 4C. Donación LISTA_PARA_ENTREGAR (hoja de ruta PLANIFICADA lista para retirar en Depósito en /chofer)
 DON_LISTA=$(extract_id "$(curl -s -X POST "$DONACIONES_URL/api/v1/donaciones/carga-segmentada?donanteId=$DON_LUCAS" \
   -H "Content-Type: application/json" \
-  -d "[{\"descripcion\":\"Sillas de madera reforzadas en excelente estado\",\"categoria\":\"Mobiliario\",\"subcategoria\":\"mobiliario\",\"cantidad\":12,\"unidadMedida\":\"unidades\",\"esUsado\":true,\"fotoUrl\":\"$IMG_SILLAS\"}]")")
+  -d "[{\"descripcion\":\"Sillas de madera reforzadas en excelente estado\",\"categoria\":\"Bienes Generales\",\"subcategoria\":\"mobiliario\",\"cantidad\":12,\"unidadMedida\":\"unidades\",\"esUsado\":true}]")")
 curl -s -X POST "$DONACIONES_URL/api/v1/donaciones/$DON_LISTA/asignar?entidadId=$ENT_HOGAR&necesidadId=$NEC_SILLAS" >/dev/null
 curl -s -X POST "$LOGISTICA_URL/api/v1/logistica/rutas/planificar-lote" \
   -H "Content-Type: application/json" \
@@ -316,7 +316,7 @@ echo -e "  ${GREEN}[OK]${NC} LISTA_PARA_ENTREGAR: #$DON_LISTA (sillas -> Hogar A
 # 4D. Donación EN_TRASLADO (de Juan Pérez -> Comedor Esperanza, para ver en /chofer, /donante/tracking y /beneficiaria/tracking)
 DON_TRAS=$(extract_id "$(curl -s -X POST "$DONACIONES_URL/api/v1/donaciones/carga-segmentada?donanteId=$DON_JUAN" \
   -H "Content-Type: application/json" \
-  -d "[{\"descripcion\":\"Paquetes de fideos secos guiseros x 500g\",\"categoria\":\"Alimentos\",\"subcategoria\":\"fideos\",\"cantidad\":50,\"unidadMedida\":\"kg\",\"esUsado\":false,\"fechaVencimiento\":\"2027-08-01\",\"fotoUrl\":\"$IMG_FIDEOS\"}]")")
+  -d "[{\"descripcion\":\"Paquetes de fideos secos guiseros x 500g\",\"categoria\":\"Bienes Generales\",\"subcategoria\":\"fideos\",\"cantidad\":50,\"unidadMedida\":\"kg\",\"esUsado\":false,\"fechaVencimiento\":\"2027-08-01\"}]")")
 curl -s -X POST "$DONACIONES_URL/api/v1/donaciones/$DON_TRAS/asignar?entidadId=$ENT_ESPERANZA" >/dev/null
 curl -s -X POST "$LOGISTICA_URL/api/v1/logistica/rutas/planificar-lote" \
   -H "Content-Type: application/json" \
@@ -327,10 +327,10 @@ if [ -n "$RUTA_ID" ]; then
 fi
 echo -e "  ${GREEN}[OK]${NC} EN_TRASLADO: #$DON_TRAS (fideos de Juan -> Comedor Esperanza, Ruta=$RUTA_ID)"
 
-# 4E. Tres Donaciones ENTREGADAS con fotos reales de producto + comprobante de recepción
+# 4E. Tres Donaciones ENTREGADAS con foto de comprobante agregada al confirmar recepción
 DON_ENT_1=$(extract_id "$(curl -s -X POST "$DONACIONES_URL/api/v1/donaciones/carga-segmentada?donanteId=$DON_JUAN" \
   -H "Content-Type: application/json" \
-  -d "[{\"descripcion\":\"Bolsas de arroz doble carolina x 5kg\",\"categoria\":\"Alimentos\",\"subcategoria\":\"arroz\",\"cantidad\":100,\"unidadMedida\":\"kg\",\"esUsado\":false,\"fotoUrl\":\"$IMG_ARROZ\"}]")")
+  -d "[{\"descripcion\":\"Bolsas de arroz doble carolina x 5kg\",\"categoria\":\"Bienes Generales\",\"subcategoria\":\"arroz\",\"cantidad\":100,\"unidadMedida\":\"kg\",\"esUsado\":false}]")")
 curl -s -X POST "$DONACIONES_URL/api/v1/donaciones/$DON_ENT_1/asignar?entidadId=$ENT_PUENTE&necesidadId=$NEC_ARROZ" >/dev/null
 curl -s -X POST "$LOGISTICA_URL/api/v1/logistica/rutas/planificar-lote" \
   -H "Content-Type: application/json" \
@@ -342,7 +342,7 @@ echo -e "  ${GREEN}[OK]${NC} ENTREGADA: #$DON_ENT_1 (100 kg arroz -> Puente Soli
 
 DON_ENT_2=$(extract_id "$(curl -s -X POST "$DONACIONES_URL/api/v1/donaciones/carga-segmentada?donanteId=$DON_MARIA" \
   -H "Content-Type: application/json" \
-  -d "[{\"descripcion\":\"Kits completos de higiene y limpieza personal\",\"categoria\":\"Salud e Higiene\",\"subcategoria\":\"articulos_higiene\",\"cantidad\":30,\"unidadMedida\":\"unidades\",\"esUsado\":false,\"fotoUrl\":\"$IMG_HIGIENE\"}]")")
+  -d "[{\"descripcion\":\"Kits completos de higiene y limpieza personal\",\"categoria\":\"Bienes Generales\",\"subcategoria\":\"articulos_higiene\",\"cantidad\":30,\"unidadMedida\":\"unidades\",\"esUsado\":false}]")")
 curl -s -X POST "$DONACIONES_URL/api/v1/donaciones/$DON_ENT_2/asignar?entidadId=$ENT_SOL&necesidadId=$NEC_HIGIENE" >/dev/null
 curl -s -X POST "$LOGISTICA_URL/api/v1/logistica/rutas/planificar-lote" \
   -H "Content-Type: application/json" \
@@ -354,7 +354,7 @@ echo -e "  ${GREEN}[OK]${NC} ENTREGADA: #$DON_ENT_2 (30 kits higiene -> Rayito d
 
 DON_ENT_3=$(extract_id "$(curl -s -X POST "$DONACIONES_URL/api/v1/donaciones/carga-segmentada?donanteId=$DON_ARCOR" \
   -H "Content-Type: application/json" \
-  -d "[{\"descripcion\":\"Cajas de útiles escolares (cuadernos, lápices y cartucheras)\",\"categoria\":\"Útiles Escolares\",\"subcategoria\":\"utiles escolares\",\"cantidad\":25,\"unidadMedida\":\"unidades\",\"esUsado\":false,\"fotoUrl\":\"$IMG_UTILES\"}]")")
+  -d "[{\"descripcion\":\"Cajas de útiles escolares (cuadernos, lápices y cartucheras)\",\"categoria\":\"Bienes Generales\",\"subcategoria\":\"utiles escolares\",\"cantidad\":25,\"unidadMedida\":\"unidades\",\"esUsado\":false}]")")
 curl -s -X POST "$DONACIONES_URL/api/v1/donaciones/$DON_ENT_3/asignar?entidadId=$ENT_ESPERANZA" >/dev/null
 curl -s -X POST "$LOGISTICA_URL/api/v1/logistica/rutas/planificar-lote" \
   -H "Content-Type: application/json" \
@@ -367,7 +367,7 @@ echo -e "  ${GREEN}[OK]${NC} ENTREGADA: #$DON_ENT_3 (25 kits escolares -> Comedo
 # 4F. Donación ENTREGA_FALLIDA (para auditar y reingresar desde /admin)
 DON_FALL=$(extract_id "$(curl -s -X POST "$DONACIONES_URL/api/v1/donaciones/carga-segmentada?donanteId=$DON_MARIA" \
   -H "Content-Type: application/json" \
-  -d "[{\"descripcion\":\"Frazadas de polar abrigo invierno nuevas\",\"categoria\":\"Vestimenta\",\"subcategoria\":\"abrigos\",\"cantidad\":12,\"unidadMedida\":\"unidades\",\"esUsado\":false,\"fotoUrl\":\"$IMG_FRAZADAS\"}]")")
+  -d "[{\"descripcion\":\"Frazadas de polar abrigo invierno nuevas\",\"categoria\":\"Bienes Generales\",\"subcategoria\":\"abrigos\",\"cantidad\":12,\"unidadMedida\":\"unidades\",\"esUsado\":false}]")")
 curl -s -X POST "$DONACIONES_URL/api/v1/donaciones/$DON_FALL/asignar?entidadId=$ENT_HOGAR&necesidadId=$NEC_ABRIGOS" >/dev/null
 curl -s -X PATCH "$DONACIONES_URL/api/v1/donaciones/$DON_FALL/estado" \
   -H "Content-Type: application/json" \
@@ -378,12 +378,12 @@ curl -s -X PATCH "$DONACIONES_URL/api/v1/donaciones/$DON_FALL/estado" \
 curl -s -X PATCH "$DONACIONES_URL/api/v1/donaciones/$DON_FALL/estado" \
   -H "Content-Type: application/json" \
   -d '{"nuevoEstado":"ENTREGA_FALLIDA","usuario":"chofer@donatrack.org","justificacion":"Sede cerrada al momento del arribo"}' >/dev/null
-echo -e "  ${GREEN}[OK]${NC} ENTREGA_FALLIDA: #$DON_FALL (frazadas -> Hogar Almagro, foto real)"
+echo -e "  ${GREEN}[OK]${NC} ENTREGA_FALLIDA: #$DON_FALL (frazadas -> Hogar Almagro)"
 
 # 4G. Donación VENCIDA (baja lógica en depósito)
 DON_VENC=$(extract_id "$(curl -s -X POST "$DONACIONES_URL/api/v1/donaciones/carga-segmentada?donanteId=$DON_LUCAS" \
   -H "Content-Type: application/json" \
-  -d "[{\"descripcion\":\"Leche fresca próxima a vencimiento\",\"categoria\":\"Alimentos\",\"subcategoria\":\"leche\",\"cantidad\":10,\"unidadMedida\":\"litros\",\"esUsado\":false,\"fechaVencimiento\":\"2027-01-15\",\"fotoUrl\":\"$IMG_LECHE\"}]")")
+  -d "[{\"descripcion\":\"Leche fresca próxima a vencimiento\",\"categoria\":\"Bienes Generales\",\"subcategoria\":\"leche\",\"cantidad\":10,\"unidadMedida\":\"litros\",\"esUsado\":false,\"fechaVencimiento\":\"2027-01-15\"}]")")
 curl -s -X PATCH "$DONACIONES_URL/api/v1/donaciones/$DON_VENC/estado" \
   -H "Content-Type: application/json" \
   -d '{"nuevoEstado":"VENCIDA","usuario":"admin","justificacion":"Producto perecedero vencido en depósito"}' >/dev/null

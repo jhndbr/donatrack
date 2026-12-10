@@ -116,13 +116,13 @@ public class DataInitializer implements CommandLineRunner {
             try {
                 BienDonado bien = new BienDonado(
                         "Arroz largo fino 1kg (pack x 30)",
-                        "Alimentos",
+                        "Bienes Generales",
                         "arroz",
                         30.0,
                         "kg",
                         false,
                         null,
-                        "https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=800&q=80"
+                        null
                 );
                 donacionService.registrarCargaSegmentada(juan.getId(), List.of(bien));
                 log.info("Donación inicial creada en depósito para Juan Pérez.");

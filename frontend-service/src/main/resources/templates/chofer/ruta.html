@@ -568,6 +568,25 @@
                 enviarTelemetriaAjax(lat, lng, 0, 'Unidad situada en destino');
             }
 
+            let gpsSolicitando = false;
+
+            function mostrarFeedbackGps(tipo, html) {
+                const feedback = document.getElementById('gpsLiveFeedback');
+                if (!feedback) return;
+                feedback.classList.remove('d-none', 'alert-success', 'alert-warning', 'alert-danger', 'alert-info');
+                feedback.classList.add('alert-' + tipo);
+                feedback.innerHTML = html;
+            }
+
+            function actualizarEstadoBotonGps(cargando) {
+                const btn = document.getElementById('btnTomarGpsNavegador');
+                if (!btn) return;
+                btn.disabled = cargando;
+                btn.innerHTML = cargando
+                    ? '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Obteniendo ubicación...'
+                    : '<i class="fa-solid fa-location-crosshairs me-1"></i> Obtener ubicación actual del dispositivo';
+            }
+
             function enviarTelemetriaAjax(lat, lng, velocidad, origenTexto) {
                 const params = new URLSearchParams();
                 params.append('idCamion', idCamionActivo);
@@ -576,57 +595,168 @@
                 params.append('longitud', lng);
                 params.append('velocidad', velocidad);
 
-                fetch('/chofer/telemetria/ajax', {
+                return fetch('/chofer/telemetria/ajax', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                     body: params.toString()
                 })
-                .then(r => r.json())
+                .then(r => {
+                    if (!r.ok) {
+                        throw new Error('HTTP ' + r.status);
+                    }
+                    return r.json();
+                })
                 .then(data => {
-                    const feedback = document.getElementById('gpsLiveFeedback');
                     const badge = document.getElementById('gpsStatusBadge');
                     const hora = new Date().toLocaleTimeString();
-                    if (feedback) {
-                        feedback.classList.remove('d-none', 'alert-warning');
-                        feedback.classList.add('alert-success');
-                        feedback.innerHTML = '<strong>' + origenTexto + ':</strong> [' + lat + ', ' + lng + '] (' + hora + ')';
+                    if (data && data.exito === false) {
+                        mostrarFeedbackGps('warning',
+                            '<strong>Ubicación detectada [' + lat + ', ' + lng + ']</strong>, pero logística no pudo registrar la telemetría en este momento. Intenta con "Reportar posición".');
+                        return;
                     }
+                    mostrarFeedbackGps('success',
+                        '<strong>' + origenTexto + ':</strong> [' + lat + ', ' + lng + '] (' + hora + ')');
                     if (badge) {
                         badge.className = 'badge-status status-ENTREGADA';
                         badge.textContent = 'Actualizado ' + hora;
                     }
                 })
-                .catch(err => console.warn('Error enviando telemetría:', err));
+                .catch(err => {
+                    console.warn('Error enviando telemetría:', err);
+                    mostrarFeedbackGps('warning',
+                        '<strong>Ubicación cargada [' + lat + ', ' + lng + ']</strong>, pero ocurrió un error al enviarla al servidor. Puedes enviarla con "Reportar posición".');
+                });
             }
 
-            function tomarUbicacionNavegador(mostrarAlertaSiFalla) {
-                if (!navigator.geolocation) {
-                    if (mostrarAlertaSiFalla) {
-                        alert('Tu navegador no soporta geolocalización.');
+            function consultarPosicionNavegador(opciones) {
+                return new Promise(function (resolve, reject) {
+                    navigator.geolocation.getCurrentPosition(resolve, reject, opciones);
+                });
+            }
+
+            function consultarUbicacionAproximadaPorRed() {
+                const proveedores = [
+                    {
+                        url: 'https://ipwho.is/',
+                        parse: function (d) {
+                            if (d && d.success !== false && typeof d.latitude === 'number' && typeof d.longitude === 'number') {
+                                return { lat: d.latitude, lng: d.longitude, ciudad: d.city || '' };
+                            }
+                            return null;
+                        }
+                    },
+                    {
+                        url: 'https://ipapi.co/json/',
+                        parse: function (d) {
+                            if (d && !d.error && typeof d.latitude === 'number' && typeof d.longitude === 'number') {
+                                return { lat: d.latitude, lng: d.longitude, ciudad: d.city || '' };
+                            }
+                            return null;
+                        }
                     }
-                    return;
+                ];
+
+                function intentar(idx) {
+                    if (idx >= proveedores.length) {
+                        return Promise.reject(new Error('Sin respuesta de proveedores de red'));
+                    }
+                    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                    const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 4000) : null;
+                    return fetch(proveedores[idx].url, ctrl ? { signal: ctrl.signal } : {})
+                        .then(function (res) {
+                            if (timer) clearTimeout(timer);
+                            if (!res.ok) throw new Error('HTTP ' + res.status);
+                            return res.json();
+                        })
+                        .then(function (data) {
+                            const parsed = proveedores[idx].parse(data);
+                            if (parsed) return parsed;
+                            throw new Error('Datos inválidos');
+                        })
+                        .catch(function () {
+                            if (timer) clearTimeout(timer);
+                            return intentar(idx + 1);
+                        });
                 }
-                navigator.geolocation.getCurrentPosition(
-                    function (pos) {
-                        const lat = parseFloat(pos.coords.latitude.toFixed(5));
-                        const lng = parseFloat(pos.coords.longitude.toFixed(5));
-                        const velKmh = pos.coords.speed ? Math.round(pos.coords.speed * 3.6) : 40;
-                        actualizarInputsYMapa(lat, lng, velKmh);
-                        if (mapaChofer) {
-                            mapaChofer.setView([lat, lng], 14);
+                return intentar(0);
+            }
+
+            function aplicarUbicacionObtenida(lat, lng, velKmh, origenTexto) {
+                const latNum = parseFloat(Number(lat).toFixed(5));
+                const lngNum = parseFloat(Number(lng).toFixed(5));
+                actualizarInputsYMapa(latNum, lngNum, velKmh);
+                if (mapaChofer) {
+                    mapaChofer.setView([latNum, lngNum], 14);
+                }
+                return enviarTelemetriaAjax(latNum, lngNum, velKmh, origenTexto);
+            }
+
+            async function tomarUbicacionNavegador(mostrarAlertaSiFalla) {
+                if (gpsSolicitando) return;
+                gpsSolicitando = true;
+                actualizarEstadoBotonGps(true);
+
+                try {
+                    if (!navigator.geolocation) {
+                        const red = await consultarUbicacionAproximadaPorRed().catch(() => null);
+                        if (red) {
+                            await aplicarUbicacionObtenida(red.lat, red.lng, 0, 'Ubicación aproximada por red');
+                            return;
                         }
-                        enviarTelemetriaAjax(lat, lng, velKmh, 'Ubicación GPS del dispositivo');
-                    },
-                    function (err) {
-                        const feedback = document.getElementById('gpsLiveFeedback');
-                        if (feedback) {
-                            feedback.classList.remove('d-none', 'alert-success');
-                            feedback.classList.add('alert-warning');
-                            feedback.innerHTML = 'No se pudo obtener la señal GPS del dispositivo. Puedes hacer clic en el mapa para indicar la posición.';
+                        mostrarFeedbackGps('warning', 'Tu navegador no soporta geolocalización. Puedes hacer clic en el mapa para indicar tu posición.');
+                        return;
+                    }
+
+                    // 1) Intento de alta precisión (GPS / móvil) con caché reciente de 1 minuto
+                    let pos = null;
+                    let ultimoError = null;
+                    try {
+                        pos = await consultarPosicionNavegador({ enableHighAccuracy: true, timeout: 6000, maximumAge: 60000 });
+                    } catch (err1) {
+                        ultimoError = err1;
+                        // 2) Si falló por falta de señal GPS o timeout (común en desktop/Linux), reintentar con precisión estándar (Wi-Fi/red/caché)
+                        if (err1 && err1.code !== 1) {
+                            try {
+                                pos = await consultarPosicionNavegador({ enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+                                ultimoError = null;
+                            } catch (err2) {
+                                ultimoError = err2;
+                            }
                         }
-                    },
-                    { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
-                );
+                    }
+
+                    if (pos && pos.coords) {
+                        const velKmh = (pos.coords.speed != null && !isNaN(pos.coords.speed) && pos.coords.speed >= 0)
+                            ? Math.round(pos.coords.speed * 3.6)
+                            : 0;
+                        await aplicarUbicacionObtenida(pos.coords.latitude, pos.coords.longitude, velKmh, 'Ubicación GPS del dispositivo');
+                        return;
+                    }
+
+                    // 3) Si el permiso fue denegado explícitamente en contexto seguro, informar sin eludir el permiso
+                    if (ultimoError && ultimoError.code === 1 && window.isSecureContext) {
+                        mostrarFeedbackGps('warning',
+                            'El navegador bloqueó el acceso a tu ubicación. Habilita el permiso de ubicación en la barra de direcciones o haz clic en el mapa para fijar tu posición.');
+                        return;
+                    }
+
+                    // 4) Fallback aproximado por red/IP cuando el proveedor de ubicación del SO/navegador no está disponible (ej. Linux/desktop)
+                    const red = await consultarUbicacionAproximadaPorRed().catch(() => null);
+                    if (red) {
+                        const etiquetaCiudad = red.ciudad ? ' (' + red.ciudad + ')' : '';
+                        await aplicarUbicacionObtenida(red.lat, red.lng, 0, 'Ubicación aproximada por red' + etiquetaCiudad);
+                        return;
+                    }
+
+                    const motivo = !window.isSecureContext
+                        ? 'El navegador requiere HTTPS o localhost para acceder al GPS.'
+                        : (ultimoError && ultimoError.message ? ultimoError.message : 'El dispositivo no devolvió señal de ubicación.');
+                    mostrarFeedbackGps('warning',
+                        'No se pudo obtener la ubicación automáticamente (' + motivo + '). Puedes hacer clic en el mapa o usar "Situar unidad aquí" en una parada.');
+                } finally {
+                    gpsSolicitando = false;
+                    actualizarEstadoBotonGps(false);
+                }
             }
 
             function alternarAutoTransmisionGps(activo) {

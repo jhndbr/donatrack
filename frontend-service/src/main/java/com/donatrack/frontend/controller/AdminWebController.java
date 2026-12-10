@@ -546,32 +546,86 @@ public class AdminWebController {
 
     @PostMapping("/donaciones/nueva")
     public String guardarDonacionSegmentada(@RequestParam("donanteId") Long donanteId,
-                                            @RequestParam("nombreBien") List<String> nombresBien,
-                                            @RequestParam(value = "categoria", required = false) List<String> categorias,
-                                            @RequestParam("subcategoria") List<String> subcategorias,
-                                            @RequestParam("cantidad") List<Double> cantidades,
-                                            @RequestParam("unidadMedida") List<String> unidadesMedida,
-                                            @RequestParam(value = "esUsado", required = false) List<Boolean> esUsados,
-                                            @RequestParam(value = "fechaVencimiento", required = false) List<String> fechasVencimiento,
-                                            @RequestParam(value = "fotoUrl", required = false) List<String> fotosUrl,
                                             @RequestParam(value = "descripcionGeneral", required = false) String descripcionGeneral,
+                                            jakarta.servlet.http.HttpServletRequest request,
                                             RedirectAttributes redirectAttrs) {
-        java.util.List<Map<String, Object>> listaBienes = new java.util.ArrayList<>();
-        int totalItems = subcategorias != null ? subcategorias.size() : 0;
-        for (int i = 0; i < totalItems; i++) {
-            String subcat = subcategorias.get(i);
-            String cat = (categorias != null && i < categorias.size() && categorias.get(i) != null && !categorias.get(i).isBlank())
-                    ? categorias.get(i).trim()
-                    : "Bienes Generales";
-            String nombre = (nombresBien != null && i < nombresBien.size()) ? nombresBien.get(i) : "";
-            double cant = (cantidades != null && i < cantidades.size() && cantidades.get(i) != null) ? cantidades.get(i) : 1.0;
-            String unidad = (unidadesMedida != null && i < unidadesMedida.size()) ? unidadesMedida.get(i) : "UNIDADES";
-            boolean usado = (esUsados != null && i < esUsados.size() && Boolean.TRUE.equals(esUsados.get(i)));
-            String fechaVenc = (fechasVencimiento != null && i < fechasVencimiento.size()) ? fechasVencimiento.get(i) : null;
-            String foto = (fotosUrl != null && i < fotosUrl.size()) ? fotosUrl.get(i) : null;
+        String[] descripciones = request.getParameterValues("descripcion");
+        if (descripciones == null || descripciones.length == 0) {
+            descripciones = request.getParameterValues("nombreBien");
+        }
+        String[] categorias = request.getParameterValues("categoria");
+        String[] subcategorias = request.getParameterValues("subcategoria");
+        String[] cantidadesRaw = request.getParameterValues("cantidad");
+        String[] unidadesMedida = request.getParameterValues("unidadMedida");
+        String[] esUsadosRaw = request.getParameterValues("esUsado");
+        String[] fechasVencimiento = request.getParameterValues("fechaVencimiento");
+        String[] fotosUrl = request.getParameterValues("fotoUrl");
 
-            String descItem = (nombre != null && !nombre.isBlank()) ? nombre : (subcat + " (" + cant + " " + unidad + ")");
-            if (descripcionGeneral != null && !descripcionGeneral.isBlank() && !descItem.contains(descripcionGeneral)) {
+        java.util.List<Map<String, Object>> listaBienes = new java.util.ArrayList<>();
+        int totalItems = subcategorias != null ? subcategorias.length : 0;
+        if (totalItems == 0) {
+            redirectAttrs.addFlashAttribute("mensajeError", "Debe consignar al menos un bien con subcategoría para registrar la donación.");
+            return "redirect:/admin/donaciones/nueva";
+        }
+
+        java.time.LocalDate hoy = java.time.LocalDate.now();
+        for (int i = 0; i < totalItems; i++) {
+            String subcat = subcategorias[i] != null ? subcategorias[i].trim() : "";
+            if (subcat.isBlank()) {
+                redirectAttrs.addFlashAttribute("mensajeError", "La subcategoría es obligatoria en el ítem #" + (i + 1) + ".");
+                return "redirect:/admin/donaciones/nueva";
+            }
+
+            String cat = (categorias != null && i < categorias.length && categorias[i] != null && !categorias[i].isBlank())
+                    ? categorias[i].trim()
+                    : "Bienes Generales";
+            String nombre = (descripciones != null && i < descripciones.length && descripciones[i] != null)
+                    ? descripciones[i].trim()
+                    : "";
+
+            double cant;
+            try {
+                String cantStr = (cantidadesRaw != null && i < cantidadesRaw.length && cantidadesRaw[i] != null)
+                        ? cantidadesRaw[i].trim().replace(',', '.')
+                        : "";
+                cant = Double.parseDouble(cantStr);
+            } catch (NumberFormatException ex) {
+                redirectAttrs.addFlashAttribute("mensajeError", "La cantidad del ítem #" + (i + 1) + " debe ser un número válido mayor a cero.");
+                return "redirect:/admin/donaciones/nueva";
+            }
+            if (cant <= 0) {
+                redirectAttrs.addFlashAttribute("mensajeError", "La cantidad del ítem #" + (i + 1) + " debe ser mayor a cero.");
+                return "redirect:/admin/donaciones/nueva";
+            }
+
+            String unidad = (unidadesMedida != null && i < unidadesMedida.length && unidadesMedida[i] != null && !unidadesMedida[i].isBlank())
+                    ? unidadesMedida[i].trim()
+                    : "unidades";
+            boolean usado = (esUsadosRaw != null && i < esUsadosRaw.length && Boolean.parseBoolean(esUsadosRaw[i]));
+            String fechaVenc = (fechasVencimiento != null && i < fechasVencimiento.length && fechasVencimiento[i] != null)
+                    ? fechasVencimiento[i].trim()
+                    : null;
+            if (fechaVenc != null && !fechaVenc.isBlank()) {
+                try {
+                    java.time.LocalDate parsed = java.time.LocalDate.parse(fechaVenc);
+                    if (parsed.isBefore(hoy)) {
+                        redirectAttrs.addFlashAttribute("mensajeError",
+                                "La fecha de vencimiento del ítem #" + (i + 1) + " no puede ser anterior a hoy.");
+                        return "redirect:/admin/donaciones/nueva";
+                    }
+                } catch (java.time.format.DateTimeParseException ex) {
+                    redirectAttrs.addFlashAttribute("mensajeError",
+                            "La fecha de vencimiento del ítem #" + (i + 1) + " no tiene un formato válido (AAAA-MM-DD).");
+                    return "redirect:/admin/donaciones/nueva";
+                }
+            }
+
+            String foto = (fotosUrl != null && i < fotosUrl.length && fotosUrl[i] != null)
+                    ? fotosUrl[i].trim()
+                    : null;
+
+            String descItem = !nombre.isBlank() ? nombre : (subcat + " (" + cant + " " + unidad + ")");
+            if (descripcionGeneral != null && !descripcionGeneral.isBlank() && !descItem.contains(descripcionGeneral.trim())) {
                 descItem = descItem + " - " + descripcionGeneral.trim();
             }
 
@@ -583,21 +637,26 @@ public class AdminWebController {
             bien.put("unidadMedida", unidad);
             bien.put("esUsado", usado);
             if (fechaVenc != null && !fechaVenc.isBlank()) {
-                bien.put("fechaVencimiento", fechaVenc.trim());
+                bien.put("fechaVencimiento", fechaVenc);
             }
             if (foto != null && !foto.isBlank()) {
-                bien.put("fotoUrl", foto.trim());
+                bien.put("fotoUrl", foto);
             }
             listaBienes.add(bien);
         }
 
-        boolean ok = apiClient.crearDonacionSegmentada(donanteId, listaBienes);
+        ApiClientService.OperacionResult res = apiClient.crearDonacionSegmentadaConDetalle(donanteId, listaBienes, null);
+        boolean ok = (res != null) ? res.exitoso() : apiClient.crearDonacionSegmentada(donanteId, listaBienes);
         if (ok) {
             redirectAttrs.addFlashAttribute("mensajeExito", "Carga de donación registrada y segmentada en depósito (" + listaBienes.size() + " ítem(s)).");
+            return "redirect:/admin";
         } else {
-            redirectAttrs.addFlashAttribute("mensajeError", "No se pudo registrar la donación en el servicio de donaciones. Verifique los datos ingresados.");
+            String detalleError = (res != null && res.mensaje() != null && !res.mensaje().isBlank())
+                    ? res.mensaje()
+                    : "No se pudo registrar la donación en el servicio de donaciones. Verifique los datos ingresados.";
+            redirectAttrs.addFlashAttribute("mensajeError", detalleError);
+            return "redirect:/admin/donaciones/nueva";
         }
-        return "redirect:/admin";
     }
 
     @PostMapping("/donantes/{id}/baja")

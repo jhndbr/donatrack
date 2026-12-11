@@ -74,7 +74,7 @@ El módulo `common-dtos` (`com.donatrack.common`) centraliza los contratos inmut
 ### Enums (`com.donatrack.common.enums`)
 - **`EstadoDonacion`**: `EN_DEPOSITO`, `ASIGNACION_REALIZADA`, `LISTA_PARA_ENTREGAR`, `EN_TRASLADO`, `ENTREGADA`, `ENTREGA_FALLIDA`, `VENCIDA`.
 - **`CategoriaDonante`**: `COLABORADOR(1)`, `SOSTENEDOR(2)`, `TRANSFORMADOR(3)`.
-- **`CanalNotificacion`**: `EMAIL`, `SMS`, `WHATSAPP` (`@JsonCreator fromString` normaliza `TELEFONO`/`PHONE`/`CELULAR` → `SMS`; fallback `EMAIL`).
+- **`CanalNotificacion`**: `EMAIL`, `SMS`, `WHATSAPP`, `NINGUNO` (`@JsonCreator fromString` normaliza `TELEFONO`/`PHONE`/`CELULAR` → `SMS`; `NINGUNO` envía solo al portal; fallback `EMAIL`).
 - **`TipoNecesidad`**: `EXTRAORDINARIA`, `RECURRENTE`.
 - **`PeriodoNecesidad`**: `DIARIA`, `SEMANAL`, `QUINCENAL`, `MENSUAL`, `BIMESTRAL`, `TRIMESTRAL`, `SEMESTRAL`, `ANUAL`.
 
@@ -127,7 +127,7 @@ Tres filtros globales procesan todo el tráfico:
 2. **`RateLimitingFilter` (`HIGHEST_PRECEDENCE`):** Implementa **Token Bucket en memoria por IP** (`ConcurrentHashMap`, tope `10.000` buckets con evicción automática). Límite por defecto: **120 req/min** (`donatrack.gateway.rate-limit.capacity`). Excluye `/actuator/**`, agrega headers `X-RateLimit-Limit` y `X-RateLimit-Remaining`, y responde `429 Too Many Requests` + `Retry-After: 60` al agotarse.
 3. **`AuthenticationGatewayFilter` (`HIGHEST_PRECEDENCE + 10`):**
    - Elimina headers potencialmente falsificados (`X-Authenticated-User`, `X-Gateway-Verified`).
-   - Valida el JWT en `Authorization: Bearer <token>`: rechaza `alg: none`, verifica firma `HS256` en tiempo constante (`MessageDigest.isEqual`) o valida estructura `RS256` + emisor `/realms/` para tokens de Keycloak, y comprueba `exp` y `nbf`.
+   - Valida el JWT en `Authorization: Bearer <token>`: rechaza `alg: none`, verifica firma criptográfica `HS256` en tiempo constante (`MessageDigest.isEqual`) o firma `RS256` contra las claves públicas **JWKS de Keycloak** (cacheadas 5 minutos), y comprueba `exp` y `nbf`.
    - Extrae `sub` (fallback `preferred_username`) y roles (`realm_access.roles` o `roles`), inyectando `X-Gateway-Verified: true`, `X-User-Id`, `X-Authenticated-User` y `X-User-Roles`.
    - Configurable mediante `donatrack.gateway.security.enforce-strict-jwt` (por defecto `false` para pruebas locales sin token; al activarse en `true`, exige JWT salvo en rutas públicas como `/api/v1/donaciones/publico/**`, `/api/v1/direcciones/**`, `/actuator/**` y registros `POST`).
 
@@ -199,7 +199,7 @@ stateDiagram-v2
 
 ### 5.1 Exchanges y Dead Letter Queue (DLQ)
 - **Exchange principal:** `donatrack.events.exchange` (`TopicExchange`, serialización JSON con `Jackson2JsonMessageConverter`).
-- **Dead Letter Exchange:** `donatrack.dlx` (`DirectExchange`) → cola `dlq.notificaciones` (routing key `notificaciones.dlq`). Todas las colas de `notificaciones-service` declaran `x-dead-letter-exchange=donatrack.dlx` y `x-dead-letter-routing-key=notificaciones.dlq`. Ante errores no recuperables, los consumidores lanzan `AmqpRejectAndDontRequeueException`.
+- **Dead Letter Exchange:** `donatrack.dlx` (`DirectExchange`) → colas `dlq.notificaciones` (routing key `notificaciones.dlq`) y `dlq.incentivos` (routing key `dlq.incentivos`). Las colas consumidoras declaran `x-dead-letter-exchange=donatrack.dlx` y ante errores no recuperables tras los reintentos AMQP (3x, 2s) lanzan `AmqpRejectAndDontRequeueException`.
 
 ### 5.2 Patrón Transactional Outbox (`donaciones-service`)
 Para evitar inconsistencias entre PostgreSQL y RabbitMQ (problema de *dual-write*):
@@ -256,7 +256,7 @@ Para evitar inconsistencias entre PostgreSQL y RabbitMQ (problema de *dual-write
   - `camiones` (`Camion` con `patente` única y `CoordenadaGPS` embebida).
   - `rutas` (`Ruta` con `loteId` indexado y `List<Parada>` embebida).
   - `entregas` (`Entrega` con seguimiento operativo `etapaOperativa`, evidencias fotográficas y firma).
-  - `telemetria_gps` (`UbicacionGPS` con índices compuestos `(idCamion, timestamp DESC)` y `(patente, timestamp DESC)`).
+  - `telemetria_gps` (`UbicacionGPS` con índices compuestos `(idCamion, timestamp DESC)` y `(patente, timestamp DESC)`, más **índice TTL de 30 días** `expireAfterSeconds = 2592000`).
   - `donaciones_pendientes_lote` (`DonacionPendienteLote` para reintentar donaciones no ruteadas).
 - **Planificación por Lotes ($\le 100$) y Callback VRP (`PlanificacionRutasServiceImpl`):**
   - `LogisticaScheduler` (cron por defecto cada 5 min) reincorpora `donaciones_pendientes_lote`, obtiene las donaciones en estado `ASIGNACION_REALIZADA` desde `donaciones-service`, y las particiona en bloques de **máximo 100 donaciones** (`TAMANIO_MAXIMO_LOTE = 100`).
@@ -285,6 +285,7 @@ Para evitar inconsistencias entre PostgreSQL y RabbitMQ (problema de *dual-write
   - **`EmailNotificationSender`:** `JavaMailSender` (HTML institucional vía `NotificationTemplateService` o texto plano). Por defecto apunta a **Mailpit (`:1025`)**; en producción admite cualquier SMTP (Gmail, SES, SendGrid).
   - **`SmsNotificationSender`:** Adaptador Twilio (`TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN`). Sin credenciales opera en **modo simulado** auditando el envío sin error.
   - **`WhatsAppNotificationSender`:** Adaptador Meta Graph/Cloud API (`WHATSAPP_API_TOKEN` / `WHATSAPP_PHONE_NUMBER_ID`). Sin credenciales opera en **modo simulado**.
+  - **`SoloPortalNotificationSender`:** Maneja el canal `NINGUNO`, registrando la notificación únicamente en la bandeja del portal web sin disparo externo.
 - **API REST (`/api/v1/notificaciones`):** `GET /historial`, `GET /no-leidas/count`, `POST /{id}/leer`, `POST /leer-todas`, `GET /estadisticas`, `POST /test`.
 
 ### 6.6 `frontend-service` (`:8086`)
@@ -295,7 +296,7 @@ Para evitar inconsistencias entre PostgreSQL y RabbitMQ (problema de *dual-write
   - `DonanteWebController` (`/donante`): Dashboard, nueva donación segmentada con carga de fotos, historial de estados, incentivos/insignias/visibilidad, tracking en mapa, catálogo de entidades y notificaciones.
   - `BeneficiariaWebController` (`/beneficiaria`): Dashboard, ABM de necesidades materiales, confirmación de entregas (con validación de camión en puerta), reporte de fallas, comprobantes y tracking.
   - `ChoferWebController` (`/chofer`): Panel de rutas asignadas, disparo de planificación, inicio/fin de recorrido, envío de telemetría GPS en vivo (`/telemetria/ajax`), registro de arribo a sede y reporte de entregas fallidas.
-- **Componentes transversales:** `GlobalNotificationsAdvice` (inyecta contador de no leídas en todas las vistas) e `ImageProxyController` (sirve imágenes de donaciones vía Gateway con fallback a disco y SVG placeholder).
+- **Componentes transversales:** `GlobalNotificationsAdvice` (inyecta contador de no leídas en todas las vistas), `ImageProxyController` (sirve imágenes de donaciones vía Gateway con fallback a disco y SVG placeholder), `TrackingApiController` + `TrackingVisibilityService` (filtra la flota visible en vivo según el rol autenticado) y `KeycloakAdminService` + `/oauth2/login` + `completar-sso.html` (soporte SSO con Keycloak y Google).
 
 ---
 
@@ -318,9 +319,10 @@ Para evitar inconsistencias entre PostgreSQL y RabbitMQ (problema de *dual-write
 
 ## 8. Persistencia Políglota e Inicialización de Datos
 
-### Scripts SQL (`docker/init-scripts/`)
+### Scripts SQL y Migraciones Flyway (`docker/init-scripts/` + `db/migration/`)
 - **`01-init-databases.sql`:** Crea de forma idempotente las 4 bases PostgreSQL: `donaciones_db`, `incentivos_db`, `notificaciones_db`, `keycloak_db`.
 - **`02-schema-updates.sql`:** Garantiza columnas de baja lógica y recepción física en `donaciones_db` (`activo`, `activa`, `cantidad_recibida`).
+- **Flyway (`V1__baseline_schema.sql`):** Versionado automático de esquemas relacionales en `donaciones-service`, `incentivos-service` y `notificaciones-service`.
 
 ### Inicializadores Automáticos al Arrancar
 - **`DataInitializer` (`donaciones-service`):** Si las tablas están vacías, carga a Juan Pérez (DNI `35123456`), Molinos Río de la Plata S.A. (CUIT `30-11223344-9`), Comedor Comunitario Esperanza (con 2 necesidades: `arroz` recurrente y `leche` extraordinaria) y 1 donación inicial de 30 kg de arroz.
@@ -341,7 +343,9 @@ Para evitar inconsistencias entre PostgreSQL y RabbitMQ (problema de *dual-write
 - **Notificaciones y canales:** `SPRING_MAIL_*`, `DONATRACK_ADMIN_EMAIL`, `DONATRACK_FRONTEND_URL`, `TWILIO_*`, `WHATSAPP_*`.
 - **Cron Jobs configurables:** `DONATRACK_CRON_RANKING_MENSUAL`, `DONATRACK_RANKING_INCLUIR_MES_ACTUAL`, `DONATRACK_CRON_CONTROL_RACHA`, `DONATRACK_CRON_PLANIFICACION_RUTAS`, `DONATRACK_CRON_MATCHMAKING`, `DONATRACK_CRON_RECURRENTES_SEMANAL`, `DONATRACK_CRON_RECURRENTES_MENSUAL`, `DONATRACK_CRON_INACTIVIDAD`, `DONATRACK_CRON_VENCIMIENTO`.
 
-### Scripts Disponibles (`scripts/` y `scripts/windows/`)
+### Consola Interactiva y Scripts Disponibles (`donatrack.sh` / `donatrack.ps1` / `scripts/`)
+En la raíz del proyecto se incluye la consola unificada `./donatrack.sh` (Linux/macOS) y `donatrack.bat` / `.\donatrack.ps1` (Windows) con menú interactivo y subcomandos (`status`, `up`, `docker`, `seed`, `down`, `clean`, `build`, `test`, `e2e`, `urls`), además de `.github/workflows/ci.yml` (GitHub Actions + `./mvnw verify` + JaCoCo).
+
 | Linux (`.sh`) | Windows (`.ps1`) | Función |
 | :--- | :--- | :--- |
 | `dependencias.sh` | `instalar-dependencias.ps1` | Instala Java 21 y Docker/Docker Desktop |
@@ -350,5 +354,6 @@ Para evitar inconsistencias entre PostgreSQL y RabbitMQ (problema de *dual-write
 | `infra-clean.sh` | `infra-clean.ps1` | Detiene infraestructura y elimina volúmenes persistentes |
 | `services-up.sh` / `services-down.sh` | `services-up.ps1` / `services-down.ps1` | Inicia o detiene los 6 microservicios locales (PIDs en `.services.pid`, logs en `logs/`) |
 | `docker-all.sh` | `docker-all.ps1` | Compila, construye imágenes Docker y levanta el stack `--profile full` |
-| `seed-demo.sh` | — | Carga escenario completo de demostración vía REST |
-| `test-e2e.sh` | — | Suite automatizada de verificación de salud y flujo E2E |
+| `configure-keycloak-google.sh` | `configure-keycloak-google.ps1` | Configura Google Identity Provider en Keycloak |
+| `seed-demo.sh` | `seed-demo.ps1` | Carga escenario completo de demostración vía REST |
+| `test-e2e.sh` | `test-e2e.ps1` | Suite automatizada de verificación de salud y flujo E2E |
